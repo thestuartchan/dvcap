@@ -21,6 +21,7 @@
     { "sym": "NFLX", "name": "Netflix", "aliases": ["Netflix"], "region": "US", "tier": 2 },
     { "sym": "CRWV", "name": "CoreWeave", "aliases": ["CoreWeave"], "region": "US", "tier": 2 },
     { "sym": "PLTR", "name": "Palantir", "aliases": ["Palantir"], "region": "US", "tier": 2 },
+    { "sym": "COST", "name": "Costco", "aliases": ["Costco"], "region": "US", "tier": 2 },
     { "sym": "JPM", "name": "JPMorgan", "aliases": ["JPM", "JPMorgan"], "region": "US", "tier": 1 },
     { "sym": "GS", "name": "Goldman Sachs", "aliases": ["GS", "Goldman"], "region": "US", "tier": 2 },
     { "sym": "BAC", "name": "Bank of America", "aliases": ["BAC", "Bank of America"], "region": "US", "tier": 2 },
