@@ -1,6 +1,6 @@
 {
  "_README": "Supplier, customer and competitor links read from each company's own latest annual report on EDGAR, plus its latest 10-Q when filed after it (scripts/supplychain-build.mjs; method in docs/supply-chain.md). Each link quotes the sentence and names the filing it came from. relation = what the counterparty is to the filer. named=false is an anonymised customer as the filing states it.",
- "_generated": "2026-11-22T12:52:15.267Z",
+ "_generated": "2026-11-29T13:46:46.401Z",
  "companies": {
   "AAPL": {
    "cik": 320193,
@@ -33,18 +33,12 @@
   "ADI": {
    "cik": 6281,
    "name": "ANALOG DEVICES INC",
-   "asOf": "2026-08-19",
+   "asOf": "2026-11-24",
    "filing": {
     "form": "10-K",
-    "accession": "0000006281-25-000153",
-    "url": "https://www.sec.gov/Archives/edgar/data/6281/000000628125000153/adi-20251101.htm",
-    "date": "2025-11-25"
-   },
-   "quarter": {
-    "form": "10-Q",
-    "accession": "0000006281-26-000073",
-    "url": "https://www.sec.gov/Archives/edgar/data/6281/000000628126000073/adi-20260801.htm",
-    "date": "2026-08-19"
+    "accession": "0000006281-26-000089",
+    "url": "https://www.sec.gov/Archives/edgar/data/6281/000000628126000089/adi-20261031.htm",
+    "date": "2026-11-24"
    },
    "links": [
     {
@@ -57,9 +51,9 @@
      "mentions": 3,
      "filing": {
       "form": "10-K",
-      "accession": "0000006281-25-000153",
-      "url": "https://www.sec.gov/Archives/edgar/data/6281/000000628125000153/adi-20251101.htm",
-      "date": "2025-11-25"
+      "accession": "0000006281-26-000089",
+      "url": "https://www.sec.gov/Archives/edgar/data/6281/000000628126000089/adi-20261031.htm",
+      "date": "2026-11-24"
      }
     }
    ]
