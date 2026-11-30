@@ -240,5 +240,15 @@ const TODAY = '2026-09-24';
   eq('contracts grouped by underlying for the feed', [...contractsByRoot([jpy, { symbol: 'AMZN', multiplier: 1 }])], [['JPU', ['JPU|2026-10-09|C|0.0064', 'JPU|2026-10-09|C|0.0065']]]);
 }
 
+// AN OPTION ON A FUTURE GIVEN A DEFAULT (30 Nov 2026): the journal passes `multiplier || 1` when a fill
+// carries none, and yen spreads were built at ×1. The contract's size wins over ×1 and ×100.
+{
+  const yl = [{ right: 'C', strike: 0.0060, expiry: '2027-06-05', side: 'long' }, { right: 'C', strike: 0.0070, expiry: '2027-06-05', side: 'short' }];
+  const at = (m) => optionRow({ underlying: '6JM7', legs: yl, multiplier: m }).row.multiplier;
+  eq('a yen option row takes ¥12.5M over ×1, ×100 or nothing', [at(1), at(100), at(null)], [12500000, 12500000, 12500000]);
+  eq('a stated figure above 100 is the broker\'s and is kept', at(1250000), 1250000);
+  eq('a stock option still takes what it is given, else 100', [optionRow({ underlying: 'XYZ', legs: SOFI_LEGS, multiplier: 1 }).row.multiplier, optionRow({ underlying: 'XYZ', legs: SOFI_LEGS }).row.multiplier], [1, 100]);
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);
