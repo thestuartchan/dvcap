@@ -26,7 +26,7 @@ const job = (id) => JOBS.find(j => j.id === id);
   const gx = job('gex-recompute');
   eq('a market job skips a US holiday', dueSlots(gx, at('2026-11-26T12:16:00Z'), { usClosed: ['2026-11-26'] }).length, 0);
   eq('and runs the day after', dueSlots(gx, at('2026-11-27T12:16:00Z'), { usClosed: ['2026-11-26'] }).length, 1);
-  eq('the wallet card every half hour', dueSlots(job('walletcard'), at('2026-11-06T06:31:00Z')).map(s => s.at), ['06:30']);
+  eq('the wallet card every hour, on the hour', [dueSlots(job('walletcard'), at('2026-11-06T07:01:00Z')).map(s => s.at), dueSlots(job('walletcard'), at('2026-11-06T06:31:00Z')).map(s => s.at), job('walletcard').at.length], [['07:00'], [], 18]);
   eq('the Asia pre-read runs on UTC Sunday (Monday in Hong Kong)', dueSlots(job('preread-asia'), at('2026-11-08T23:13:00Z')).length, 1);
   eq('and not on UTC Friday (Saturday in Hong Kong)', dueSlots(job('preread-asia'), at('2026-11-06T23:13:00Z')).length, 0);
   eq('the weekend Global edition fires Sunday 18:20 New York', dueSlots(job('global-weekend'), at('2026-11-22T23:21:00Z')).map(s => s.at), ['18:20']);
