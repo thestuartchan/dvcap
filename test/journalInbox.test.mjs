@@ -691,5 +691,15 @@ globalThis.fetch = realFetch;
   eq('tomorrow\'s statement takes over the pair and keeps its per-leg parts, at the statement\'s numbers', [up.changed, upPair.fill.provisional ?? false, upPair.fill.parts.map(x => [x.orderId, x.rawPrice]), upPair.paired.rowId], [2, false, [['901', 0.2], ['902', 2.9]], 'XYZ-st']);
   eq('legOutOf without a pair: the other leg\'s nearest same-day fill', legOutOf(leg, [leg, { fill: { ...leg.fill, orderId: '9', legs: [{ ...leg.fill.legs[0], right: 'C' }], rawPrice: 0.3 } }], [STRADDLE]).ref.prices, [0.3, 2.7]);
 }
+// AGED OUT (2 Dec 2026): an order older than SEEN_KEEP_DAYS whose seen entry was pruned is never offered
+// again, and a draft already made for one is withdrawn; a recent unseen order still is.
+{
+  const old = NFLX_SELL('980', 10, '20261001'), recent = NFLX_SELL('981', 10, '20261125');
+  const out = processInbox({ notes: [], trades: trades(old, recent), today: '2026-12-01', holidays: US });
+  eq('aged out: the old order is not offered, the recent one is', [out.fate['980'], out.fate['981'], out.counts.unjournaled, out.drafts.map(d => d.id)], ['aged', 'unjournaled', 1, ['d-981']]);
+  const stale = { id: 'd-980', kind: 'fill', state: 'DRAFT', created: '2026-10-02T00:00:00Z', source: 'unjournaled', fill: { orderId: '980', date: '2026-10-01', root: 'NFLX' }, note: null, checks: [] };
+  const again = processInbox({ notes: [], trades: trades(old), today: '2026-12-01', holidays: US, drafts: [stale] });
+  eq('a draft offered for an aged-out order is withdrawn', [again.drafts.length, again.counts.unjournaled], [0, 0]);
+}
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);
