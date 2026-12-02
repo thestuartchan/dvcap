@@ -307,5 +307,21 @@ const book = bookExposure({ rows: ROWS, greeks: GREEKS, underlyings: SPOTS, nlv:
   eq('a yen future is converted to dollars', [l.kind, l.root, Math.round(l.deltaNotional)], ['future', 'N225MC', Math.round(-4 * 10 * 50000 / 160)]);
   eq('and is not a single-name breach', [b.overCap.length, b.breaches.some(x => /N225MC/.test(x))], [0, false]);
 }
+// A FEED WITH A MARK AND NO DELTA (2 Dec 2026): the leg is modelled from its mark, as the option row
+// already does, instead of being counted unpriced. With no underlying price it stays unpriced.
+{
+  const now = new Date('2026-12-01T15:00:00Z');
+  const rows = [{ symbol: 'ZZZ   261204C00100000', qty: 2, multiplier: 100, assetCategory: 'OPT' }];
+  const g = { 'ZZZ|2026-12-04|C|100': { bid: 6.0, ask: 6.4 } };
+  const b = bookExposure({ rows, greeks: g, underlyings: { ZZZ: 105 }, nlv: 100000, now });
+  const l = b.lines[0];
+  eq('mark but no delta: modelled, not unpriced', [l.unpriced, l.deltaSource], [false, 'modelled']);
+  ok('an in-the-money call models a delta between 0.5 and 1', l.delta > 0.5 && l.delta < 1);
+  eq('and the underlying line counts it', [b.byUnderlying.ZZZ.unpriced, b.byUnderlying.ZZZ.deltaNotional === l.deltaNotional], [0, true]);
+  const noSpot = bookExposure({ rows, greeks: g, underlyings: {}, nlv: 100000, now });
+  eq('no underlying price: still unpriced, and says why', [noSpot.lines[0].unpriced, noSpot.lines[0].unpricedWhy], [true, 'no published delta for this contract']);
+  const pub = bookExposure({ rows, greeks: { 'ZZZ|2026-12-04|C|100': { delta: 0.7, bid: 6.0, ask: 6.4 } }, underlyings: { ZZZ: 105 }, nlv: 100000, now });
+  eq('a published delta wins over the model', [pub.lines[0].delta, pub.lines[0].deltaSource], [0.7, 'exchange']);
+}
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);

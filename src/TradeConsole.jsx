@@ -1599,7 +1599,11 @@ const XpoStat = ({ label, value, sub, col, breach }) => (
 // COMPUTED ONCE, USED IN BOTH. The exposure tile reports the book and the sizer decides what may
 // be added to it; if each fetched and totalled its own, the panel could show one delta-notional
 // and refuse a trade against a different one.
-function useBookExposure(rows, nlv, cashBook = null, toBase = null, exempt = null) {
+// quoteSpots: the console's own quote for each option row's underlying. UW's per-contract greeks
+// (the feed since Cboe walled its quotes, 19 Nov 2026) carry no underlying price, so without these
+// every option leg had no spot and the book counted it unpriced: "QQQ combined Δ $0 · 6 unpriced"
+// under a spread showing its own delta (2 Dec 2026). The feed's spot still wins where it has one.
+function useBookExposure(rows, nlv, cashBook = null, toBase = null, exempt = null, quoteSpots = null) {
   const [feed, setFeed] = useState(null);
   const [err, setErr] = useState(null);
 
@@ -1632,10 +1636,10 @@ function useBookExposure(rows, nlv, cashBook = null, toBase = null, exempt = nul
   const book = useMemo(() => bookExposure({
     rows: (rows || []).map(r => ({ ...r, qty: r?.derived?.qty ?? r?.qty })),
     greeks: live?.greeks || {},
-    underlyings: live?.spots || {},
+    underlyings: { ...(quoteSpots || {}), ...(live?.spots || {}) },
     nlv, asOf: live?.asOf || null, trend: live?.trend || [], cashBook, toBase,
     ...(Array.isArray(exempt) ? { exempt } : {}),
-  }), [rows, live, nlv, cashBook, toBase, exempt]);
+  }), [rows, live, nlv, cashBook, toBase, exempt, quoteSpots]);
 
   // ── THE DAILY POINT ────────────────────────────────────────────────────────
   // The 20d series is the most useful row on the tile and it only exists if something writes to
@@ -3434,7 +3438,16 @@ export function TradeConsole({ liveRegime, consensusRegime = null, creditDanger,
   // is not showing.
   // Every exposure figure in the base currency, at the live rate (unrealised P&L uses spot too).
   const exposureToBase = useCallback((v, ccy) => convert(v, ccy || "USD", baseCcy, fxRates), [baseCcy, fxRates]);
-  const bookX = useBookExposure(exposureRows, equityBase, cashBook, exposureToBase, settings.sizerExempt ?? null);
+  const quoteSpots = useMemo(() => {
+    const m = {};
+    for (const r of baseRows) {
+      if (!isDerivativeRow(r)) continue;
+      const k = underlyingOf(r), px = underlyingPriceOf(r);
+      if (k && px != null && m[k] == null) m[k] = px;
+    }
+    return m;
+  }, [baseRows, prices, flexNote]);   // eslint-disable-line
+  const bookX = useBookExposure(exposureRows, equityBase, cashBook, exposureToBase, settings.sizerExempt ?? null, quoteSpots);
   // THE BOOK, SUMMARISED FOR THE READ-ONLY SCREENS (lib/bookSnapshot.js): the Market State
   // playbooks and the stance card measure their stage against it. This browser's storage only.
   useEffect(() => { const snap = snapshotOf(bookX.book, baseRows); if (snap) writeSnapshot(snap); }, [bookX.book, baseRows]);
