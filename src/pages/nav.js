@@ -31,6 +31,7 @@ export const PAGES = Object.freeze([
   ] },
   { id: "book",     label: "Book",        title: "The console: positions, fills, cards", tabs: [
     { id: "console",   label: "🎚️ Console" },
+    { id: "performance", label: "📊 Performance" },
   ] },
   { id: "risk",     label: "Risk & Plan", title: "Posture by regime, hedges and income", tabs: [
     { id: "plan",      label: "🎯 Plan"   },

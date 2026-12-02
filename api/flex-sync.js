@@ -52,6 +52,7 @@ import { parseOptionSymbol, contractKey, TREND_WINDOW } from '../lib/bookExposur
 import { appendRun, SIZER_RUNS_KEY, MAX_RUNS } from '../lib/sizer.js';
 import { catalystLookup } from '../lib/catalystFeed.js';
 import { runJournal } from '../lib/journalStore.js';
+import { recordStatement, performancePayload, backfillStep } from '../lib/performanceStore.js';
 import { journalLine, orderUnits } from '../lib/journalInbox.js';
 import { journaledDayTrades, dayTradeLine } from '../lib/dayTradeCards.js';
 import { readExitWindow, lookbackLine } from '../lib/exitLookback.js';
@@ -126,6 +127,13 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
   const withDerived = rows.map(r => ({ ...r, derived: derivePosition(r.fills || [], { multiplier: r.multiplier, side: r.side }) }));
 
   const asOf = isoDate(got.statement.toDate);
+  // ── THE BOOK'S NAV HISTORY (lib/performanceStore.js) ── every statement read adds its days and its
+  // deposits/withdrawals. Private: counts only in this answer, never a figure.
+  let perfStored;
+  try {
+    const pr = await recordStatement(got.xml, { period: { from: isoDate(got.statement.fromDate), to: asOf } });
+    perfStored = pr.ok ? { days: pr.days, flows: pr.flows, stored: pr.stored } : { why: pr.why };
+  } catch { perfStored = { why: 'could not store the NAV history' }; }
   // ── SAME-DAY FILLS, TAKEN OVER BY THE STATEMENT ───────────────────────────
   // A fill confirmed from the same-day report (?tc=1) is provisional. Here the statement adopts it
   // by IBKR's order id — clearing the mark, correcting quantity or price to the statement's — so
@@ -175,6 +183,8 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
     // Rows quoted off a different listing from the one IBKR holds (lib/listings.js). Symbols only.
     listings: rec.listings.map(l => ({ id: l.id, root: l.root, quoteAs: l.quoteAs, current: l.current, explicit: l.explicit })),
   };
+  result.perf = perfStored;
+
   // ── A CARD THAT TURNED OUT TO BE A DAY TRADE (lib/dayTradeCards.js) ──────────
   // Opened on the console, taken flat at IBKR inside 24 hours: the closing orders went to the
   // day-trading journal. Said as what it is, and left out of the option ledger below, whose fills
@@ -717,6 +727,19 @@ export default async function handler(req, res) {
     return;
   }
   if (!(await authorised(req))) { res.status(401).json({ error: 'unauthorised', why: refusalReason(req) }); return; }
+  // ?perf=1 — the book's performance vs SPY (the console's Performance tab, lib/performanceStore.js).
+  // ?perf=backfill — the scheduler's job: one date-range read further back; counts and dates only.
+  const perfQ = String(req.query?.perf ?? '');
+  if (perfQ === '1' || perfQ === 'backfill') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      if (perfQ === '1') return res.status(200).json(await performancePayload());
+      if (!flexConfigured()) return res.status(200).json({ ok: false, why: 'IBKR_FLEX_TOKEN / IBKR_FLEX_QUERY_ID not set' });
+      const { token, queryId } = flexEnv();
+      const b = await backfillStep({ token, queryId });
+      return res.status(200).json({ ok: b.ok, state: b.state ?? null, from: b.from ?? null, to: b.to ?? null, days: b.days ?? null, stored: b.stored ?? null, why: b.why ?? null, retryable: b.state === 'pending' });
+    } catch { console.error('performance route failed'); return res.status(200).json({ ok: false, why: 'performance unavailable' }); }
+  }
   if (String(req.query?.tcpeek ?? '') === '1') {
     res.setHeader('Cache-Control', 'private, no-store');
     try { res.status(200).json(await sameDayPeek()); }
