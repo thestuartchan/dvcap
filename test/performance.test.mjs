@@ -53,7 +53,8 @@ const near = (n, g, w, tol = 1e-9) => eq(`${n} (${g} ≈ ${w})`, g != null && Ma
   eq('longer than a year: the latest 365 days first', nextBackfill(doc, { start: '2024-01-01' }), { from: '2025-11-02', to: '2026-11-01' });
   eq('reached the start: nothing to read', nextBackfill({ nav: { '2025-12-01': {} } }, { start: '2025-12-01' }), null);
   eq('an empty range read before (the floor): nothing older exists', nextBackfill({ ...doc, floor: '2026-11-01' }, { start: '2025-12-01' }), null);
-  eq('no history yet: the daily sync seeds it first', nextBackfill({ nav: {} }), null);
+  eq('no history yet: the year to yesterday, from PERF_START at the earliest', nextBackfill({ nav: {} }, { start: '2025-12-01', today: '2026-12-02' }), { from: '2025-12-02', to: '2026-12-01' });
+  eq('…and without a date, nothing', nextBackfill({ nav: {} }), null);
 }
 
 // ── BENCHMARK, IRR, DRAWDOWN ──
