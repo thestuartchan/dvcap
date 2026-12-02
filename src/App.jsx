@@ -48,6 +48,7 @@ const CalendarPanel = named(() => import("./CalendarPanel.jsx"), "CalendarPanel"
 const TickerPanel   = named(() => import("./TickerPanel.jsx"), "TickerPanel");
 const MlsPanel      = named(() => import("./MlsPanel.jsx"), "MlsPanel");
 const PerformancePanel = named(() => import("./PerformancePanel.jsx"), "PerformancePanel");
+const UaeIncomePanel = named(() => import("./UaeIncomePanel.jsx"), "UaeIncomePanel");
 const NoiseBandPanel = named(() => import("./NoiseBandPanel.jsx"), "NoiseBandPanel");
 const PlanView      = named(() => import("./PlanView.jsx"), "PlanView");
 const OpsPage       = named(() => import("./pages/OpsPage.jsx"), "OpsPage");
@@ -1448,6 +1449,8 @@ export default function App() {
 
         {/* ── THE BOOK VS SPY (src/PerformancePanel.jsx, lib/performance.js) ── */}
         {tab === "performance" && <PerformancePanel />}
+        {/* ── THE UAE DIVIDEND BASKET (src/UaeIncomePanel.jsx, lib/uaeIncome.js) ── */}
+        {tab === "uae" && <UaeIncomePanel />}
         {/* ── THE PAPER TRIAL (src/MlsPanel.jsx) ── */}
         {tab === "mls" && <MlsPanel />}
         {tab === "noiseband" && <NoiseBandPanel />}

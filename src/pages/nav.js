@@ -37,6 +37,7 @@ export const PAGES = Object.freeze([
     { id: "plan",      label: "🎯 Plan"   },
     { id: "insurance", label: "🛡️ Hedges" },
     { id: "income",    label: "💰 Income" },
+    { id: "uae",       label: "🇦🇪 UAE income" },
   ] },
   { id: "alerts",   label: "Rules & Alerts", title: "Every rule, its state, and every alert sent", tabs: [
     { id: "alerts",    label: "🔔 Rules & Alerts" },
