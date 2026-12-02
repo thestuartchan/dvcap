@@ -1,0 +1,117 @@
+// src/PerformancePanel.jsx — is the book beating just owning SPY? (lib/performance.js)
+// The account's time-weighted return from IBKR's daily NAV, deposits and withdrawals taken out, against
+// SPY's total return: tiles, the cumulative lines, the drawdown strip, the monthly table and what the
+// figures stand on. Private: read through the signed-in /api/flex-sync?perf=1.
+import { useEffect, useState } from "react";
+import { ResponsiveContainer, LineChart, Line, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+import { C } from "./theme.js";
+import { Card, SLabel } from "./ui.jsx";
+
+const pct = (x, d = 1) => (x == null || !Number.isFinite(x) ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(d)}%`);
+const usd = (x) => (x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(Math.round(x)).toLocaleString("en-US")}`);
+const tone = (x) => (x == null ? C.mid : x >= 0 ? C.green : C.red);
+const LBL = { fontSize: 10.5, fontWeight: 800, color: C.lbl, textTransform: "uppercase", letterSpacing: 0.4 };
+
+function Stat({ label, value, color, sub }) {
+  return (
+    <div style={{ minWidth: 120 }}>
+      <div style={LBL}>{label}</div>
+      <div style={{ fontSize: 18, fontWeight: 800, color: color || C.text, fontVariantNumeric: "tabular-nums" }}>{value}</div>
+      {sub && <div style={{ fontSize: 11, color: C.muted }}>{sub}</div>}
+    </div>
+  );
+}
+
+export function PerformancePanel() {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState(null);
+  useEffect(() => {
+    fetch("/api/flex-sync?perf=1", { credentials: "include" }).then(r => r.json())
+      .then(j => (j && "ok" in j ? setD(j) : setErr(j?.why || j?.error || "no answer")))
+      .catch(e => setErr(String(e.message || e)));
+  }, []);
+  const title = "Book vs SPY total return";
+  if (err) return <Card><SLabel>{title}</SLabel><div style={{ color: C.amber, fontWeight: 700, fontSize: 12.5 }}>Could not load: {err}</div></Card>;
+  if (!d) return <Card><SLabel>{title}</SLabel><div style={{ color: C.muted, fontSize: 12.5 }}>Loading…</div></Card>;
+  const q = d.quality || {};
+  const qualityGrid = (
+    <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 12, rowGap: 3, fontSize: 12, lineHeight: 1.45 }}>
+      {[
+        ["History", q.first ? `${q.first} → ${q.last} · ${q.days} NAV day${q.days === 1 ? "" : "s"}` : "none yet"],
+        ["Gaps", q.missingDays ? `${q.missingDays} business day${q.missingDays === 1 ? "" : "s"} with no NAV row (latest ${q.missingSample?.join(", ")})` : "none"],
+        ["Flows", `${q.flows ?? 0} deposit/withdrawal${q.flows === 1 ? "" : "s"} recorded${q.cashSection === false ? " · Cash Transactions section missing" : ""}`],
+        ["Check", q.suspectDays?.length ? `${q.suspectDays.length} day${q.suspectDays.length === 1 ? "" : "s"} moved >20% with no flow: ${q.suspectDays.slice(-4).join(", ")}` : "no unexplained jumps"],
+        ["Backfill", d.backfill ? `last read ${d.backfill.from} → ${d.backfill.to} (${d.backfill.days} days)` : `history fills back to ${d.start || "the start"} on weekdays (13:40 / 19:40 UTC)`],
+        ["Method", "time-weighted, daily, Modified Dietz · deposits and withdrawals taken out · dividends, interest and fees kept in"],
+      ].map(([k, v]) => [
+        <div key={k} style={{ ...LBL, paddingTop: 1 }}>{k}</div>,
+        <div key={k + "v"} style={{ color: (k === "Check" && q.suspectDays?.length) || (k === "Flows" && q.cashSection === false) ? C.amber : C.mid }}>{v}</div>,
+      ])}
+    </div>
+  );
+  if (!d.ok) return <Card><SLabel>{title}</SLabel><div style={{ color: C.mid, fontSize: 12.5, marginBottom: 10 }}>{d.why}</div>{qualityGrid}</Card>;
+  const m = d.month, y = d.ytd, inc = d.inception, rk = d.risk;
+  const chart = (d.curve || []).map(p => ({ date: p.date, Book: p.book == null ? null : +(p.book * 100).toFixed(2), SPY: p.spy == null ? null : +(p.spy * 100).toFixed(2), DD: p.dd == null ? null : +(p.dd * 100).toFixed(2) }));
+  const th = { textAlign: "right", ...LBL, padding: "3px 10px 3px 0" };
+  const td = { textAlign: "right", fontSize: 12, padding: "3px 10px 3px 0", fontVariantNumeric: "tabular-nums", color: C.text };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <Card>
+        <SLabel>{title}</SLabel>
+        <div style={{ display: "flex", gap: 24, flexWrap: "wrap", marginBottom: 12 }}>
+          <Stat label={`Month · ${m?.month || "—"}`} value={pct(m?.book)} color={tone(m?.excess)} sub={`SPY ${pct(m?.spy)} · ${pct(m?.excess)} vs SPY`} />
+          <Stat label="Year to date" value={pct(y?.book)} color={tone(y?.spy == null ? null : y.book - y.spy)} sub={`SPY ${pct(y?.spy)}`} />
+          <Stat label={`Since ${inc?.from}`} value={pct(inc?.book)} color={tone(inc?.spy == null ? null : inc.book - inc.spy)} sub={`SPY ${pct(inc?.spy)} · IRR ${pct(inc?.irr)}/yr`} />
+          <Stat label="Max drawdown" value={pct(rk?.maxDrawdown)} color={C.red} sub={`SPY ${pct(rk?.spyMaxDrawdown)}`} />
+          <Stat label="Vol · Sharpe" value={`${pct(rk?.vol, 0).replace("+", "")} · ${rk?.sharpe ?? "—"}`} sub={`SPY ${pct(rk?.spyVol, 0).replace("+", "")} · ${rk?.spySharpe ?? "—"}${d.rfSource ? ` · rf ${d.rfSource}` : ""}`} />
+        </div>
+        {qualityGrid}
+      </Card>
+      {chart.length > 1 && (
+        <Card>
+          <SLabel>Cumulative return, % · book vs SPY total return</SLabel>
+          <div style={{ height: 220 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={chart} margin={{ left: 0, right: 12, top: 6, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={C.bdr} />
+                <XAxis dataKey="date" tick={{ fontSize: 10, fill: C.lbl }} minTickGap={40} />
+                <YAxis tick={{ fontSize: 10, fill: C.lbl }} domain={["auto", "auto"]} width={44} />
+                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid " + C.bdr }} formatter={(v) => `${v}%`} />
+                <Line type="monotone" dataKey="Book" stroke={C.blue} dot={false} strokeWidth={2} />
+                <Line type="monotone" dataKey="SPY" stroke={C.muted} dot={false} strokeWidth={1.5} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+          <div style={{ height: 80, marginTop: 6 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={chart} margin={{ left: 0, right: 12, top: 0, bottom: 0 }}>
+                <XAxis dataKey="date" hide />
+                <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={44} domain={["auto", 0]} />
+                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid " + C.bdr }} formatter={(v) => `${v}%`} />
+                <Area type="monotone" dataKey="DD" name="Drawdown" stroke={C.red} fill={C.rBg} strokeWidth={1} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+      )}
+      <Card>
+        <SLabel>By month · benchmark: SPY total return</SLabel>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ borderCollapse: "collapse", width: "100%" }}>
+            <thead><tr><th style={{ ...th, textAlign: "left" }}>Month</th><th style={th}>Book</th><th style={th}>SPY</th><th style={th}>vs SPY</th><th style={th}>Flows</th><th style={th}>End NAV</th></tr></thead>
+            <tbody>{[...(d.months || [])].reverse().map(r => (
+              <tr key={r.month}>
+                <td style={{ ...td, textAlign: "left", fontWeight: 800 }}>{r.month}</td>
+                <td style={{ ...td, color: tone(r.book), fontWeight: 700 }}>{pct(r.book)}</td>
+                <td style={{ ...td, color: C.mid }}>{pct(r.spy)}</td>
+                <td style={{ ...td, color: tone(r.excess), fontWeight: 700 }}>{pct(r.excess)}</td>
+                <td style={{ ...td, color: r.flows ? C.text : C.muted }}>{r.flows ? usd(r.flows) : "—"}</td>
+                <td style={{ ...td, color: C.mid }}>{usd(r.endNav)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+}
