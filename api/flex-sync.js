@@ -52,7 +52,7 @@ import { parseOptionSymbol, contractKey, TREND_WINDOW } from '../lib/bookExposur
 import { appendRun, SIZER_RUNS_KEY, MAX_RUNS } from '../lib/sizer.js';
 import { catalystLookup } from '../lib/catalystFeed.js';
 import { runJournal } from '../lib/journalStore.js';
-import { recordStatement, performancePayload, backfillStep } from '../lib/performanceStore.js';
+import { recordStatement, performancePayload, backfillStep, mtmStep, readPerf, nextBackfill } from '../lib/performanceStore.js';
 import { journalLine, orderUnits } from '../lib/journalInbox.js';
 import { journaledDayTrades, dayTradeLine } from '../lib/dayTradeCards.js';
 import { readExitWindow, lookbackLine } from '../lib/exitLookback.js';
@@ -736,8 +736,12 @@ export default async function handler(req, res) {
       if (perfQ === '1') return res.status(200).json(await performancePayload());
       if (!flexConfigured()) return res.status(200).json({ ok: false, why: 'IBKR_FLEX_TOKEN / IBKR_FLEX_QUERY_ID not set' });
       const { token, queryId } = flexEnv();
-      const b = await backfillStep({ token, queryId });
-      return res.status(200).json({ ok: b.ok, state: b.state ?? null, from: b.from ?? null, to: b.to ?? null, days: b.days ?? null, stored: b.stored ?? null, why: b.why ?? null, retryable: b.state === 'pending' });
+      // One IBKR request a run (the function's time limit): the NAV history first, then the sleeves'
+      // month-by-month P&L (lib/sleeves.js).
+      const navDue = nextBackfill(await readPerf(), { today: new Date().toISOString().slice(0, 10) });
+      const b = navDue ? await backfillStep({ token, queryId }) : await mtmStep({ token, queryId });
+      return res.status(200).json({ ok: b.ok, step: navDue ? 'nav' : 'sleeves', state: b.state ?? null, from: b.from ?? null, to: b.to ?? null, month: b.month ?? null,
+        days: b.days ?? null, instruments: b.instruments ?? null, why: b.why ?? null, retryable: b.state === 'pending' });
     } catch { console.error('performance route failed'); return res.status(200).json({ ok: false, why: 'performance unavailable' }); }
   }
   if (String(req.query?.tcpeek ?? '') === '1') {

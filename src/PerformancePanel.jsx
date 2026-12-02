@@ -41,11 +41,12 @@ export function PerformancePanel() {
         ["Gaps", q.missingDays ? `${q.missingDays} business day${q.missingDays === 1 ? "" : "s"} with no NAV row (latest ${q.missingSample?.join(", ")})` : "none"],
         ["Flows", `${q.flows ?? 0} deposit/withdrawal${q.flows === 1 ? "" : "s"} recorded${q.cashSection === false ? " · Cash Transactions section missing" : ""}`],
         ["Check", q.suspectDays?.length ? `${q.suspectDays.length} day${q.suspectDays.length === 1 ? "" : "s"} moved >20% with no flow: ${q.suspectDays.slice(-4).join(", ")}` : "no unexplained jumps"],
+        ["Sleeves", q.mtmSection === false ? "the Flex query has no Mark-to-Market Performance Summary section — tick it to split P&L by sleeve" : q.mtmMonths ? `${q.mtmMonths} month${q.mtmMonths === 1 ? "" : "s"} read from IBKR's per-instrument P&L · Other = interest, dividends as cash, fees, FX, unmatched` : "read month by month after the NAV history is in"],
         ["Backfill", d.backfill ? `last read ${d.backfill.from} → ${d.backfill.to} (${d.backfill.days} days)` : `history fills back to ${d.start || "the start"} on weekdays (13:40 / 19:40 UTC)`],
         ["Method", "time-weighted, daily, Modified Dietz · deposits and withdrawals taken out · dividends, interest and fees kept in"],
       ].map(([k, v]) => [
         <div key={k} style={{ ...LBL, paddingTop: 1 }}>{k}</div>,
-        <div key={k + "v"} style={{ color: (k === "Check" && q.suspectDays?.length) || (k === "Flows" && q.cashSection === false) ? C.amber : C.mid }}>{v}</div>,
+        <div key={k + "v"} style={{ color: (k === "Check" && q.suspectDays?.length) || (k === "Flows" && q.cashSection === false) || (k === "Sleeves" && q.mtmSection === false) ? C.amber : C.mid }}>{v}</div>,
       ])}
     </div>
   );
@@ -53,6 +54,8 @@ export function PerformancePanel() {
   const m = d.month, y = d.ytd, inc = d.inception, rk = d.risk;
   const chart = (d.curve || []).map(p => ({ date: p.date, Book: p.book == null ? null : +(p.book * 100).toFixed(2), SPY: p.spy == null ? null : +(p.spy * 100).toFixed(2), DD: p.dd == null ? null : +(p.dd * 100).toFixed(2) }));
   const th = { textAlign: "right", ...LBL, padding: "3px 10px 3px 0" };
+  // Sleeve columns once any month has IBKR's per-instrument P&L; dollars, so they add up to the month.
+  const sl = (d.months || []).some(r => r.sleeves) ? (d.sleeveList || []) : [];
   const td = { textAlign: "right", fontSize: 12, padding: "3px 10px 3px 0", fontVariantNumeric: "tabular-nums", color: C.text };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -95,10 +98,11 @@ export function PerformancePanel() {
         </Card>
       )}
       <Card>
-        <SLabel>By month · benchmark: SPY total return</SLabel>
+        <SLabel>By month · benchmark: SPY total return{sl.length ? " · P&L by sleeve in base currency ( · = month still open)" : ""}</SLabel>
         <div style={{ overflowX: "auto" }}>
           <table style={{ borderCollapse: "collapse", width: "100%" }}>
-            <thead><tr><th style={{ ...th, textAlign: "left" }}>Month</th><th style={th}>Book</th><th style={th}>SPY</th><th style={th}>vs SPY</th><th style={th}>Flows</th><th style={th}>End NAV</th></tr></thead>
+            <thead><tr><th style={{ ...th, textAlign: "left" }}>Month</th><th style={th}>Book</th><th style={th}>SPY</th><th style={th}>vs SPY</th><th style={th}>Flows</th><th style={th}>End NAV</th>
+              {sl.length > 0 && <>{sl.map(x => <th key={x.id} style={th}>{x.label}</th>)}<th style={th}>Other</th><th style={th}>P&amp;L</th></>}</tr></thead>
             <tbody>{[...(d.months || [])].reverse().map(r => (
               <tr key={r.month}>
                 <td style={{ ...td, textAlign: "left", fontWeight: 800 }}>{r.month}</td>
@@ -107,6 +111,11 @@ export function PerformancePanel() {
                 <td style={{ ...td, color: tone(r.excess), fontWeight: 700 }}>{pct(r.excess)}</td>
                 <td style={{ ...td, color: r.flows ? C.text : C.muted }}>{r.flows ? usd(r.flows) : "—"}</td>
                 <td style={{ ...td, color: C.mid }}>{usd(r.endNav)}</td>
+                {sl.length > 0 && <>
+                  {sl.map(x => <td key={x.id} style={{ ...td, color: r.sleeves ? tone(r.sleeves[x.id] || 0) : C.muted }}>{r.sleeves ? (r.sleeves[x.id] ? usd(r.sleeves[x.id]) : "—") : ""}</td>)}
+                  <td style={{ ...td, color: C.mid }} title={r.unmatched ? `${r.unmatched} instrument${r.unmatched === 1 ? "" : "s"} on no console row (counted as trading)` : undefined}>{r.sleeves ? usd(r.residual) : ""}</td>
+                  <td style={{ ...td, color: r.sleeves ? tone(r.pnl) : C.muted, fontWeight: 700 }}>{r.sleeves ? usd(r.pnl) : ""}{r.sleeves && !r.sleevesFinal ? " ·" : ""}</td>
+                </>}
               </tr>
             ))}</tbody>
           </table>
