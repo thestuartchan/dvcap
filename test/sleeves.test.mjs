@@ -72,5 +72,21 @@ eq('FX conversion goes to the residual', sleeveOfRow(rowFor(mtm[7], ROWS), mtm[7
   eq('the sleeve list rides along for the table header', out.sleeveList.map(s => s.id), ['trading', 'long', 'hedges', 'uae', 'nikkei', 'cash']);
 }
 
+// ── IBKR'S MONTH WINS (Change in NAV) ──
+{
+  const { parseChangeInNav, perfSummary } = await import('../lib/performance.js');
+  eq('Change in NAV: TWR in percent → fraction; deposits and transfers summed', parseChangeInNav('<ChangeInNAV startingValue="100" endingValue="300" depositsWithdrawals="150" internalCashTransfers="40" twr="9.5" />'),
+    { start: 100, end: 300, twr: 0.095, flows: 190, fields: ['depositsWithdrawals', 'internalCashTransfers'] });
+  // A month where 100k arrived on one day and nothing recorded it: the daily chain reads it as +100%.
+  const nav = [{ date: '2026-08-31', total: 100000 }, { date: '2026-09-01', total: 101000 }, { date: '2026-09-02', total: 202000 }, { date: '2026-09-03', total: 204020 }];
+  const p = performance({ nav, flows: [], today: '2026-09-03' });
+  eq('without flows the jump is flagged and the month is nonsense', [p.quality.suspectDays, p.months[0].book > 1], [['2026-09-02'], true]);
+  eq('…and the connector refuses the year', [perfSummary(p).reliable, perfSummary(p).ytd], [false, null]);
+  const out = attachSleeves(p, { nav, mtm: { months: { '2026-09': { cin: { twr: 0.0201, flows: 100000 } } } }, rows: [] });
+  eq("IBKR's month figure replaces it; the daily chain is kept beside it", [out.months[0].book, out.months[0].bookSource, out.months[0].flows], [0.0201, 'IBKR', 100000]);
+  eq("the jump day is re-chained so the curve ends on IBKR's month", [out.quality.rechained, out.curve.at(-1).book, out.ytd.book], [1, 0.0201, 0.0201]);
+  eq('…and the connector trusts the year again', [perfSummary(out).reliable, perfSummary(out).ytd], [true, 0.0201]);
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);

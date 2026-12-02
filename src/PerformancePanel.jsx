@@ -40,6 +40,7 @@ export function PerformancePanel() {
         ["History", q.first ? `${q.first} → ${q.last} · ${q.days} NAV day${q.days === 1 ? "" : "s"}` : "none yet"],
         ["Gaps", q.missingDays ? `${q.missingDays} business day${q.missingDays === 1 ? "" : "s"} with no NAV row (latest ${q.missingSample?.join(", ")})` : "none"],
         ["Flows", `${q.flows ?? 0} deposit/withdrawal${q.flows === 1 ? "" : "s"} recorded${q.cashSection === false ? " · Cash Transactions section missing" : ""}`],
+        ["IBKR check", q.ibkrMonths ? `${q.ibkrMonths} month${q.ibkrMonths === 1 ? "" : "s"} use IBKR's own return (Change in NAV)${q.rechained ? ` · ${q.rechained} jump day${q.rechained === 1 ? "" : "s"} re-chained to it` : ""}` : q.changeInNavSection === false ? "the Flex query has no Change in NAV section — tick it so each month is checked against IBKR's own return" : "read month by month after the NAV history is in"],
         ["Check", q.suspectDays?.length ? `${q.suspectDays.length} day${q.suspectDays.length === 1 ? "" : "s"} moved >20% with no flow: ${q.suspectDays.slice(-4).join(", ")}` : "no unexplained jumps"],
         ["Sleeves", q.mtmSection === false ? "the Flex query has no Mark-to-Market Performance Summary section — tick it to split P&L by sleeve" : q.mtmMonths ? `${q.mtmMonths} month${q.mtmMonths === 1 ? "" : "s"} read from IBKR's per-instrument P&L · Other = interest, dividends as cash, fees, FX, unmatched` : "read month by month after the NAV history is in"],
         ["Backfill", d.backfill ? `last read ${d.backfill.from} → ${d.backfill.to} (${d.backfill.days} days)` : `history fills back to ${d.start || "the start"} on weekdays (13:40 / 19:40 UTC)`],
@@ -52,6 +53,8 @@ export function PerformancePanel() {
   );
   if (!d.ok) return <Card><SLabel>{title}</SLabel><div style={{ color: C.mid, fontSize: 12.5, marginBottom: 10 }}>{d.why}</div>{qualityGrid}</Card>;
   const m = d.month, y = d.ytd, inc = d.inception, rk = d.risk;
+  // Jump days in months IBKR's own figure does not cover yet: the year and since-start cannot be trusted.
+  const unchecked = (q.suspectDays || []).filter(x => !(d.months || []).some(r => r.month === x.slice(0, 7) && r.bookSource === "IBKR"));
   const chart = (d.curve || []).map(p => ({ date: p.date, Book: p.book == null ? null : +(p.book * 100).toFixed(2), SPY: p.spy == null ? null : +(p.spy * 100).toFixed(2), DD: p.dd == null ? null : +(p.dd * 100).toFixed(2) }));
   const th = { textAlign: "right", ...LBL, padding: "3px 10px 3px 0" };
   // Sleeve columns once any month has IBKR's per-instrument P&L; dollars, so they add up to the month.
@@ -61,6 +64,8 @@ export function PerformancePanel() {
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <Card>
         <SLabel>{title}</SLabel>
+        {unchecked.length > 0 && <div style={{ color: C.amber, fontWeight: 700, fontSize: 12.5, marginBottom: 8 }}>
+          Year and since-start not reliable yet: {unchecked.length} day{unchecked.length === 1 ? "" : "s"} jumped &gt;20% with no recorded deposit, in months IBKR&apos;s own figures don&apos;t cover yet (they fill a month per run).</div>}
         <div style={{ display: "flex", gap: 24, flexWrap: "wrap", marginBottom: 12 }}>
           <Stat label={`Month · ${m?.month || "—"}`} value={pct(m?.book)} color={tone(m?.excess)} sub={`SPY ${pct(m?.spy)} · ${pct(m?.excess)} vs SPY`} />
           <Stat label="Year to date" value={pct(y?.book)} color={tone(y?.spy == null ? null : y.book - y.spy)} sub={`SPY ${pct(y?.spy)}`} />
@@ -106,7 +111,7 @@ export function PerformancePanel() {
             <tbody>{[...(d.months || [])].reverse().map(r => (
               <tr key={r.month}>
                 <td style={{ ...td, textAlign: "left", fontWeight: 800 }}>{r.month}</td>
-                <td style={{ ...td, color: tone(r.book), fontWeight: 700 }}>{pct(r.book)}</td>
+                <td style={{ ...td, color: tone(r.book), fontWeight: 700 }} title={r.bookSource === "IBKR" ? `IBKR's own month return (daily chain ${pct(r.dailyBook)})` : "daily chain from the NAV history"}>{pct(r.book)}{r.bookSource === "IBKR" ? " ✓" : ""}</td>
                 <td style={{ ...td, color: C.mid }}>{pct(r.spy)}</td>
                 <td style={{ ...td, color: tone(r.excess), fontWeight: 700 }}>{pct(r.excess)}</td>
                 <td style={{ ...td, color: r.flows ? C.text : C.muted }}>{r.flows ? usd(r.flows) : "—"}</td>
