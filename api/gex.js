@@ -114,7 +114,8 @@ async function mcpTool(name, args) {
       // recompute: true — the connector's gamma tools may mint a recompute, so its conflict flag reads
       // the same board they would serve. full: true — the gamma levels and the level-bearing conflict text,
       // which the public /api/indicators?board=1 never carries.
-      const out = await signalBoardPayload({ recompute: true, full: true });
+      // uw: true — the Unusual Whales rows (audience 'private'): this connector is Stu's, token-gated.
+      const out = await signalBoardPayload({ recompute: true, full: true, uw: true });
       return feedLeaks(JSON.stringify(out)).length ? toolError('signal board unavailable') : toolOk(out);
     } catch { return toolError('signal board unavailable'); }
   }
