@@ -41,7 +41,7 @@ import { parseOptionEae, eaeSectionPresent } from '../lib/optionExpiry.js';
 import { optionPlans, positionsByContract, costsByContract, planLine, planFix, autoApplies, applyPlans, ledgerWindow, sameTradeCards, sameTradeLine, rolledContracts, coveredBy, entrylessCards, entrylessLine } from '../lib/optionLedger.js';
 import { parseTrades, tradeSections, planTrades, applyPlan, verify, planTouches, summariseTrades, unrecordedTrades, dropCreatedAdds, partialBatch } from '../lib/flexTrades.js';
 import { fetchStatement, reconcile, summarise, summariseActionable, signatureOf, planAck, reconcilingFill, flexEnv, flexConfigured, isoDate, optionFindings, addLabel, cashBookOf, optionMarksOf, classOf, optionContractOf } from '../lib/flex.js';
-import { post, webhookFromEnv } from '../lib/discord.js';
+import { post, webhookFromEnv, privateWebhookFromEnv } from '../lib/discord.js';
 import { sendAlert } from '../lib/alerts.js';
 import { refresh } from './tradecard.js';
 import { authorised as gate, refusalReason } from '../lib/apiauth.js';
@@ -52,6 +52,7 @@ import { parseOptionSymbol, contractKey, TREND_WINDOW } from '../lib/bookExposur
 import { appendRun, SIZER_RUNS_KEY, MAX_RUNS } from '../lib/sizer.js';
 import { catalystLookup } from '../lib/catalystFeed.js';
 import { runJournal } from '../lib/journalStore.js';
+import { runAnnouncements, uaeIncomePayload } from '../lib/uaeAnnouncements.js';
 import { recordStatement, performancePayload, backfillStep, mtmStep, readPerf, nextBackfill } from '../lib/performanceStore.js';
 import { journalLine, orderUnits } from '../lib/journalInbox.js';
 import { journaledDayTrades, dayTradeLine } from '../lib/dayTradeCards.js';
@@ -727,6 +728,18 @@ export default async function handler(req, res) {
     return;
   }
   if (!(await authorised(req))) { res.status(401).json({ error: 'unauthorised', why: refusalReason(req) }); return; }
+  // ?uae=income — the UAE income panel (lib/uaeAnnouncements.js). ?uae=announce — the scheduler's
+  // hourly DFM/ADX check; new items go to Stu's PRIVATE channel only; the answer is counts only.
+  const uaeQ = String(req.query?.uae ?? '');
+  if (uaeQ === 'income' || uaeQ === 'announce') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      if (uaeQ === 'income') return res.status(200).json(await uaeIncomePayload());
+      const hook = privateWebhookFromEnv();
+      const deliver = hook ? async (lines) => { for (let i = 0; i < lines.length; i += 8) { const ok = await post(hook, { content: lines.slice(i, i + 8).join('\n').slice(0, 1990), allowed_mentions: { parse: [] } }); if (!ok) return false; } return true; } : null;
+      return res.status(200).json(await runAnnouncements({ post: deliver }));
+    } catch { console.error('uae route failed'); return res.status(200).json({ ok: false, why: 'UAE income unavailable' }); }
+  }
   // ?perf=1 — the book's performance vs SPY (the console's Performance tab, lib/performanceStore.js).
   // ?perf=backfill — the scheduler's job: one date-range read further back; counts and dates only.
   const perfQ = String(req.query?.perf ?? '');

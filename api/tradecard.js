@@ -14,6 +14,7 @@
 // reach Discord even by accident. See the header of that file.
 
 import { performanceSummary } from '../lib/performanceStore.js';
+import { holdingsNews } from '../lib/uaeAnnouncements.js';
 import { normalizeRows } from '../lib/rowRepairs.js';
 import { entrylessCards } from '../lib/optionLedger.js';
 import { kvGetJson, kvSetJson, kvConfigured, kvSetNxEx, kvDel, kvIncrEx, CONSOLE_KEY, OPTION_MARKS_KEY, WALLET_SNAPSHOT_KEY, WALLET_PROVENANCE_KEY, WALLET_PENDING_KEY } from '../lib/kv.js';
@@ -615,9 +616,9 @@ export async function serveBookMcp(req, res, { env = process.env, snap = snapsho
 // What get_positions carries beside the book: today's not-yet-booked fills and the Desk rule states.
 async function readBookExtras() {
   if (!kvConfigured()) return {};
-  const [sameDay, checks, performance] = await Promise.all([kvGetJson(TC_TODAY_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null),
-    performanceSummary().catch(() => null)]);
-  return { sameDay, checks: checksView(checks), performance };
+  const [sameDay, checks, performance, news] = await Promise.all([kvGetJson(TC_TODAY_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null),
+    performanceSummary().catch(() => null), holdingsNews().catch(() => null)]);
+  return { sameDay, checks: checksView(checks), performance, holdingsNews: news };
 }
 async function storeDeskRules(mirror) {
   if (!kvConfigured()) return { ok: false };
