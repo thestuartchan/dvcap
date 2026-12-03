@@ -28,7 +28,9 @@ import { parseUpsert, eventPayload, cardHash, roleFromEnv, EVENTS_CARD_KEY, jump
 import { authorised as gate, refusalReason, hasIdeasToken, hasCronSecret, refuse } from '../lib/apiauth.js';
 import { reconcileIdeas, parseAlerts, alertPayload } from '../lib/ideacard.js';
 import { checkpointPing } from '../lib/checkpointPing.js';
-import { IBKR_POSITIONS_KEY, IBKR_PREV_KEY } from '../lib/ibkrPositions.js';
+import { IBKR_POSITIONS_KEY, IBKR_PREV_KEY, snapshotDelta, snapshotContracts, bookContracts } from '../lib/ibkrPositions.js';
+import { PLANS_KEY, matchPlans, planContracts, planDeskPositions } from '../lib/plans.js';
+import { storePlan } from '../lib/planStore.js';
 import { bookRpc, bookView, bookTokenMatches, bookRateBucket, ipHashOf, bookSecretReport, bookRequestShape, BOOK_RATE_PER_MIN, BOOK_LOG_KEY } from '../lib/bookMcp.js';
 import { signalBoardPayload } from '../lib/signalBoardFeed.js';
 import { DESK_RULES_KEY, DESK_CHECKS_KEY, runChecks, newHits, deskAlertCard, checksView, periodEnds, isRatioSymbol, quoteRatio, closedTodayIds } from '../lib/deskRules.js';
@@ -588,7 +590,7 @@ export async function eventCard(req, res, {
 // THE BOOK CONNECTOR (lib/bookMcp.js): POST /api/book/<token>, rewritten here as ?bookmcp=. Its own
 // secret (BOOK_MCP_TOKEN); a wrong or unset token is a 404, before anything is read. Read-only: the
 // same snapshot the Discord card is built from, through bookView's whitelist.
-export async function serveBookMcp(req, res, { env = process.env, snap = snapshot, bookExtras = readBookExtras, putRules = storeDeskRules, putIbkr = storeIbkrPositions } = {}) {
+export async function serveBookMcp(req, res, { env = process.env, snap = snapshot, bookExtras = readBookExtras, putRules = storeDeskRules, putIbkr = storeIbkrPositions, putPlan = storePlan } = {}) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (kvConfigured()) {
     const ip = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim() || String(req.headers?.['x-real-ip'] || '') || 'unknown';
@@ -608,7 +610,7 @@ export async function serveBookMcp(req, res, { env = process.env, snap = snapsho
   const msgs = Array.isArray(body) ? body : [body];
   let more = null;                                   // and one read of the extras
   const extrasOnce = () => (more ??= bookExtras());
-  const out = (await Promise.all(msgs.map(m => bookRpc(m, { snapshot: snapshotOnce, extras: extrasOnce, putRules, putIbkr })))).filter(Boolean);
+  const out = (await Promise.all(msgs.map(m => bookRpc(m, { snapshot: snapshotOnce, extras: extrasOnce, putRules, putIbkr, putPlan })))).filter(Boolean);
   if (!out.length) return res.status(202).end();
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   return res.status(200).send(JSON.stringify(Array.isArray(body) ? out : out[0]));
@@ -617,9 +619,9 @@ export async function serveBookMcp(req, res, { env = process.env, snap = snapsho
 // What get_positions carries beside the book: today's not-yet-booked fills and the Desk rule states.
 async function readBookExtras() {
   if (!kvConfigured()) return {};
-  const [sameDay, checks, performance, news, ibkr] = await Promise.all([kvGetJson(TC_TODAY_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null),
-    performanceSummary().catch(() => null), holdingsNews().catch(() => null), kvGetJson(IBKR_POSITIONS_KEY).catch(() => null)]);
-  return { sameDay, checks: checksView(checks), performance, holdingsNews: news, ibkr };
+  const [sameDay, checks, performance, news, ibkr, plansDoc] = await Promise.all([kvGetJson(TC_TODAY_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null),
+    performanceSummary().catch(() => null), holdingsNews().catch(() => null), kvGetJson(IBKR_POSITIONS_KEY).catch(() => null), kvGetJson(PLANS_KEY).catch(() => null)]);
+  return { sameDay, checks: checksView(checks), performance, holdingsNews: news, ibkr, plans: plansDoc?.plans || null };
 }
 // IBKR's live positions from the routine (lib/ibkrPositions.js). The one before is kept beside it:
 // what moved between the two is what IBKR filled in between. An older snapshot never replaces a newer.
@@ -628,7 +630,14 @@ async function storeIbkrPositions(snapshot) {
   const cur = await kvGetJson(IBKR_POSITIONS_KEY).catch(() => null);
   if (cur?.at && Date.parse(cur.at) > Date.parse(snapshot.at)) return { ok: false, why: 'a newer snapshot is already stored' };
   if (cur?.positions) await kvSetJson(IBKR_PREV_KEY, cur);
-  return { ok: !!(await kvSetJson(IBKR_POSITIONS_KEY, snapshot)) };
+  if (!(await kvSetJson(IBKR_POSITIONS_KEY, snapshot))) return { ok: false, why: 'snapshot store unavailable' };
+  // What IBKR filled since the last snapshot, matched to the staged plans (lib/plans.js). The first
+  // snapshot is a baseline: nothing is matched or flagged against it.
+  if (!cur?.positions) return { ok: true, extra: { plans: { baseline: true } } };
+  const doc = (await kvGetJson(PLANS_KEY).catch(() => null)) || { plans: {} };
+  const m = matchPlans(doc.plans || {}, { delta: snapshotDelta(cur, snapshot), held: new Map([...snapshotContracts(snapshot)].map(([k, v]) => [k, v.qty])), at: snapshot.at, holidays: HOLIDAYS?.US?.closed || [] });
+  if (m.matched.length || m.exceptions.length) await kvSetJson(PLANS_KEY, { ...doc, plans: m.plans, at: new Date().toISOString() });
+  return { ok: true, extra: { plans: { matched: m.matched, exceptions: m.exceptions, ideaUpdates: m.ideaUpdates } } };
 }
 async function storeDeskRules(mirror) {
   if (!kvConfigured()) return { ok: false };
@@ -641,8 +650,21 @@ async function storeDeskRules(mirror) {
 // to the PRIVATE channel only. The answer is counts only: it lands in the scheduler's log.
 export async function deskRulesCheck({ origin, now = new Date(), quote = tvDaily, snap = snapshot, deliver = post, webhook = privateWebhookFromEnv() } = {}) {
   if (!kvConfigured()) return { ok: false, why: 'Redis is not configured' };
-  const mirror = await kvGetJson(DESK_RULES_KEY);
-  if (!mirror?.positions?.length) return { ok: true, skipped: 'the Desk has not sent its rules yet' };
+  const mirror0 = await kvGetJson(DESK_RULES_KEY);
+  // Plans' rules join the Desk's (lib/plans.js planDeskPositions); the Desk's own position wins when
+  // both name the same console row.
+  const plansDoc = await kvGetJson(PLANS_KEY).catch(() => null);
+  let planned = [];
+  if (plansDoc?.plans && Object.values(plansDoc.plans).some(p => p.state === 'filled' || p.state === 'partial')) {
+    try {
+      const book = bookContracts(await snap(origin));
+      const rowFor = (p) => { const ks = planContracts(p).map(c => c.key); const ids = ks.map(k => book.get(k)?.ids || []); return ids.length ? (ids.reduce((a, b) => a.filter(x => b.includes(x)))[0] || null) : null; };
+      const deskIds = new Set((mirror0?.positions || []).map(p => p.dvcapId).filter(Boolean));
+      planned = planDeskPositions(plansDoc.plans, { rowFor }).filter(p => !p.dvcapId || !deskIds.has(p.dvcapId));
+    } catch { planned = []; }
+  }
+  const mirror = { ...(mirror0 || {}), positions: [...(mirror0?.positions || []), ...planned] };
+  if (!mirror.positions.length) return { ok: true, skipped: 'the Desk has not sent its rules yet' };
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(now);
   const symbols = [...new Set(mirror.positions.flatMap(p => p.rules.map(r => r.symbol)).filter(Boolean))].slice(0, 80);
   const quotes = {};
