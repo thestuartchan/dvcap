@@ -28,6 +28,7 @@ import { parseUpsert, eventPayload, cardHash, roleFromEnv, EVENTS_CARD_KEY, jump
 import { authorised as gate, refusalReason, hasIdeasToken, hasCronSecret, refuse } from '../lib/apiauth.js';
 import { reconcileIdeas, parseAlerts, alertPayload } from '../lib/ideacard.js';
 import { checkpointPing } from '../lib/checkpointPing.js';
+import { IBKR_POSITIONS_KEY, IBKR_PREV_KEY } from '../lib/ibkrPositions.js';
 import { bookRpc, bookView, bookTokenMatches, bookRateBucket, ipHashOf, bookSecretReport, bookRequestShape, BOOK_RATE_PER_MIN, BOOK_LOG_KEY } from '../lib/bookMcp.js';
 import { signalBoardPayload } from '../lib/signalBoardFeed.js';
 import { DESK_RULES_KEY, DESK_CHECKS_KEY, runChecks, newHits, deskAlertCard, checksView, periodEnds, isRatioSymbol, quoteRatio, closedTodayIds } from '../lib/deskRules.js';
@@ -587,7 +588,7 @@ export async function eventCard(req, res, {
 // THE BOOK CONNECTOR (lib/bookMcp.js): POST /api/book/<token>, rewritten here as ?bookmcp=. Its own
 // secret (BOOK_MCP_TOKEN); a wrong or unset token is a 404, before anything is read. Read-only: the
 // same snapshot the Discord card is built from, through bookView's whitelist.
-export async function serveBookMcp(req, res, { env = process.env, snap = snapshot, bookExtras = readBookExtras, putRules = storeDeskRules } = {}) {
+export async function serveBookMcp(req, res, { env = process.env, snap = snapshot, bookExtras = readBookExtras, putRules = storeDeskRules, putIbkr = storeIbkrPositions } = {}) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (kvConfigured()) {
     const ip = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim() || String(req.headers?.['x-real-ip'] || '') || 'unknown';
@@ -607,7 +608,7 @@ export async function serveBookMcp(req, res, { env = process.env, snap = snapsho
   const msgs = Array.isArray(body) ? body : [body];
   let more = null;                                   // and one read of the extras
   const extrasOnce = () => (more ??= bookExtras());
-  const out = (await Promise.all(msgs.map(m => bookRpc(m, { snapshot: snapshotOnce, extras: extrasOnce, putRules })))).filter(Boolean);
+  const out = (await Promise.all(msgs.map(m => bookRpc(m, { snapshot: snapshotOnce, extras: extrasOnce, putRules, putIbkr })))).filter(Boolean);
   if (!out.length) return res.status(202).end();
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   return res.status(200).send(JSON.stringify(Array.isArray(body) ? out : out[0]));
@@ -616,9 +617,18 @@ export async function serveBookMcp(req, res, { env = process.env, snap = snapsho
 // What get_positions carries beside the book: today's not-yet-booked fills and the Desk rule states.
 async function readBookExtras() {
   if (!kvConfigured()) return {};
-  const [sameDay, checks, performance, news] = await Promise.all([kvGetJson(TC_TODAY_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null),
-    performanceSummary().catch(() => null), holdingsNews().catch(() => null)]);
-  return { sameDay, checks: checksView(checks), performance, holdingsNews: news };
+  const [sameDay, checks, performance, news, ibkr] = await Promise.all([kvGetJson(TC_TODAY_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null),
+    performanceSummary().catch(() => null), holdingsNews().catch(() => null), kvGetJson(IBKR_POSITIONS_KEY).catch(() => null)]);
+  return { sameDay, checks: checksView(checks), performance, holdingsNews: news, ibkr };
+}
+// IBKR's live positions from the routine (lib/ibkrPositions.js). The one before is kept beside it:
+// what moved between the two is what IBKR filled in between. An older snapshot never replaces a newer.
+async function storeIbkrPositions(snapshot) {
+  if (!kvConfigured()) return { ok: false, why: 'Redis is not configured' };
+  const cur = await kvGetJson(IBKR_POSITIONS_KEY).catch(() => null);
+  if (cur?.at && Date.parse(cur.at) > Date.parse(snapshot.at)) return { ok: false, why: 'a newer snapshot is already stored' };
+  if (cur?.positions) await kvSetJson(IBKR_PREV_KEY, cur);
+  return { ok: !!(await kvSetJson(IBKR_POSITIONS_KEY, snapshot)) };
 }
 async function storeDeskRules(mirror) {
   if (!kvConfigured()) return { ok: false };
