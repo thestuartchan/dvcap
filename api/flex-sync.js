@@ -40,7 +40,7 @@ import { derivePosition, splitIntoTrades } from '../lib/positions.js';
 import { parseOptionEae, eaeSectionPresent } from '../lib/optionExpiry.js';
 import { optionPlans, positionsByContract, costsByContract, planLine, planFix, autoApplies, applyPlans, ledgerWindow, sameTradeCards, sameTradeLine, rolledContracts, coveredBy, entrylessCards, entrylessLine } from '../lib/optionLedger.js';
 import { parseTrades, tradeSections, planTrades, applyPlan, verify, planTouches, summariseTrades, unrecordedTrades, dropCreatedAdds, partialBatch } from '../lib/flexTrades.js';
-import { fetchStatement, reconcile, summarise, summariseActionable, signatureOf, planAck, reconcilingFill, flexEnv, flexConfigured, isoDate, optionFindings, addLabel, cashBookOf, optionMarksOf, classOf, optionContractOf } from '../lib/flex.js';
+import { fetchStatement, reconcile, summarise, summariseActionable, signatureOf, planAck, reconcilingFill, flexEnv, perfQueryId, flexConfigured, isoDate, optionFindings, addLabel, cashBookOf, optionMarksOf, classOf, optionContractOf } from '../lib/flex.js';
 import { post, webhookFromEnv, privateWebhookFromEnv } from '../lib/discord.js';
 import { sendAlert } from '../lib/alerts.js';
 import { refresh } from './tradecard.js';
@@ -748,7 +748,7 @@ export default async function handler(req, res) {
     try {
       if (perfQ === '1') return res.status(200).json(await performancePayload());
       if (!flexConfigured()) return res.status(200).json({ ok: false, why: 'IBKR_FLEX_TOKEN / IBKR_FLEX_QUERY_ID not set' });
-      const { token, queryId } = flexEnv();
+      const { token } = flexEnv(), queryId = perfQueryId();
       // One IBKR request a run (the function's time limit): the NAV history first, then the sleeves'
       // month-by-month P&L (lib/sleeves.js).
       const navDue = nextBackfill(await readPerf(), { today: new Date().toISOString().slice(0, 10) });
