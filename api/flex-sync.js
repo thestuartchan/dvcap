@@ -40,7 +40,7 @@ import { derivePosition, splitIntoTrades } from '../lib/positions.js';
 import { parseOptionEae, eaeSectionPresent } from '../lib/optionExpiry.js';
 import { optionPlans, positionsByContract, costsByContract, planLine, planFix, autoApplies, onlyExpiries, applyPlans, ledgerWindow, sameTradeCards, sameTradeLine, rolledContracts, coveredBy, entrylessCards, entrylessLine } from '../lib/optionLedger.js';
 import { parseTrades, tradeSections, planTrades, applyPlan, verify, planTouches, summariseTrades, unrecordedTrades, dropCreatedAdds, partialBatch } from '../lib/flexTrades.js';
-import { fetchStatement, reconcile, summarise, summariseActionable, signatureOf, planAck, reconcilingFill, flexEnv, perfQueryId, flexConfigured, isoDate, optionFindings, addLabel, cashBookOf, optionMarksOf, classOf, optionContractOf } from '../lib/flex.js';
+import { fetchStatement, reconcile, summarise, summariseActionable, signatureOf, planAck, reconcilingFill, flexEnv, perfQueryId, perfFallbackQueryId, flexConfigured, isoDate, optionFindings, addLabel, cashBookOf, optionMarksOf, classOf, optionContractOf } from '../lib/flex.js';
 import { post, webhookFromEnv, privateWebhookFromEnv } from '../lib/discord.js';
 import { sendAlert } from '../lib/alerts.js';
 import { refresh } from './tradecard.js';
@@ -754,8 +754,14 @@ export default async function handler(req, res) {
       // One IBKR request a run (the function's time limit): the NAV history first, then the sleeves'
       // month-by-month P&L (lib/sleeves.js).
       const navDue = nextBackfill(await readPerf(), { today: new Date().toISOString().slice(0, 10) });
-      const b = navDue ? await backfillStep({ token, queryId }) : await mtmStep({ token, queryId });
-      return res.status(200).json({ ok: b.ok, step: navDue ? 'nav' : 'sleeves', state: b.state ?? null, from: b.from ?? null, to: b.to ?? null, month: b.month ?? null,
+      let b = navDue ? await backfillStep({ token, queryId }) : await mtmStep({ token, queryId });
+      // The performance query answered 1003: the NAV history keeps filling from the daily query.
+      // Only the NAV step falls back; the month figures (Change in NAV, MTM) wait for the new query,
+      // because the daily query does not carry them and a read without them pauses that step a day.
+      let fellBack = false;
+      const alt = navDue && !b.ok ? perfFallbackQueryId(b.why) : null;
+      if (alt) { b = await backfillStep({ token, queryId: alt }); fellBack = true; }
+      return res.status(200).json({ ok: b.ok, step: navDue ? 'nav' : 'sleeves', ...(fellBack ? { query: 'daily (performance query: 1003)' } : {}), state: b.state ?? null, from: b.from ?? null, to: b.to ?? null, month: b.month ?? null,
         days: b.days ?? null, instruments: b.instruments ?? null, why: b.why ?? null, retryable: b.state === 'pending' });
     } catch { console.error('performance route failed'); return res.status(200).json({ ok: false, why: 'performance unavailable' }); }
   }

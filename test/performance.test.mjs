@@ -109,5 +109,13 @@ const near = (n, g, w, tol = 1e-9) => eq(`${n} (${g} ≈ ${w})`, g != null && Ma
   eq('…and the deposit from the performance query is kept', Object.keys(b.doc.flows), ['c:9']);
 }
 
+// ── THE PERFORMANCE QUERY ANSWERS 1003 ──
+{
+  const { perfFallbackQueryId, notAvailable } = await import('../lib/flex.js');
+  eq('1003 is "not available"', [notAvailable('SendRequest 1003: Statement is not available.'), notAvailable('SendRequest 1019: generating')], [true, false]);
+  eq('…then the daily query is read instead', perfFallbackQueryId('SendRequest 1003: Statement is not available.', 'P1', 'D1'), 'D1');
+  eq('no fallback for other errors, or when there is no separate query', [perfFallbackQueryId('timeout', 'P1', 'D1'), perfFallbackQueryId('1003', 'D1', 'D1')], [null, null]);
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);
