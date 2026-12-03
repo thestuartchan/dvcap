@@ -37,7 +37,9 @@ const brief = (p) => p.state === 'plan' ? p.fills.map(f => `${f.kind}:${f.side} 
   eq('each card: its own exit, not the entry typed by hand', out.map(brief), [['trade:sell 1@1.45 2026-10-29'], ['trade:sell 1@0.39 2026-10-29']]);
   eq('the hand-typed entry is recognised and given IBKR\'s order id', out.map(p => p.adopt), [[{ fillId: 'f1', tradeId: '100' }], [{ fillId: 'g1', tradeId: '101' }]]);
   eq('the banner says what IBKR did, rounded to the cent', planLine(out[0]), '2026-10-30 P 520: at IBKR, sold 1 at 1.45 on 2026-10-29 — not yet on the card');
-  eq('nothing is written without asking', out.map(autoApplies), [false, false]);
+  eq('IBKR\'s own exits are written without a click (3 Dec 2026)', out.map(autoApplies), [true, true]);
+  const done = applyPlans([put, call], out);
+  eq('…the card closes, and the hand-typed entry carries IBKR\'s id', [derivePosition(done[0].fills, { multiplier: 100 }).status, done[0].fills[0].tradeId, done[0].fills.length], ['closed', '100', 2]);
 }
 
 // ── 2. A STRANGLE ON ONE CARD, BOUGHT AS A COMBO, SOLD LEG BY LEG ──
