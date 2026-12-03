@@ -79,6 +79,12 @@ eq('kinds from the headline', ['Board of Directors decision to distribute cash d
   eq('the declaration becomes the confirmed ex-date', store['dvcap:uae:announce:v1'].confirmed.ZZZ.exDate, '2026-12-20');
   const three = await runAnnouncements({ kv, fetchImpl, post, items: [ITEM], now: new Date('2026-12-02T10:00:00Z') });
   eq('nothing new: nothing posted again', [three.fresh, sent.length], [0, 2]);
+  eq('"Acme Distribution" is a company, not a payout', [kindOf('Acme Distribution launches a battery-swapping station'), kindOf('Board approves cash distribution of AED 0.10')], ['other', 'dividend']);
+  // Old headlines: recorded, never posted; and never posted again an hour later.
+  const oldFeed = async (u) => (u.includes('dfm') ? { ok: true, text: async () => JSON.stringify({ root: [{ id: 'old1', publication_date: 'Sep 30, 2025 10:00:00 AM', headline: 'Financial statements for Q2 2025' }] }) } : fetchImpl(u));
+  const o1 = await runAnnouncements({ kv, fetchImpl: oldFeed, post, items: [ITEM], now: new Date('2026-12-02T12:00:00Z') });
+  const o2 = await runAnnouncements({ kv, fetchImpl: oldFeed, post, items: [ITEM], now: new Date('2026-12-02T13:00:00Z') });
+  eq('a year-old item is recorded, not posted, and not offered again next hour', [o1.fresh, o1.posted, o2.fresh, sent.length], [1, 0, 0, 2]);
   const quiet = await runAnnouncements({ kv, fetchImpl: async (u) => (u.includes('dfm') ? { ok: true, text: async () => JSON.stringify({ root: [{ id: 'c', publication_date: 'Dec 02, 2026 1:00:00 PM', headline: 'x' }] }) } : fetchImpl(u)), post: null, items: [ITEM], now: new Date('2026-12-02T11:00:00Z') });
   eq('no private webhook: stored, never sent anywhere', [quiet.fresh, quiet.posted], [1, 0]);
 }
