@@ -1,13 +1,13 @@
 {
-  "at": "2026-12-02T23:10:17.818Z",
+  "at": "2026-12-03T23:10:17.530Z",
   "docs": {
     "kofia": {
       "_README": "Korea manual-entry store (KOFIA margin loans / deposits / CMA / KOSPI / KR 3Y yields + CSOP 7709 units). Written by api/korea-save.js (dashboard paste → GitHub commit); read server-side by the Pre-Read and dashboard. `latest` = current value per field (raw units: 백만원 for currency, % for yields, points for KOSPI, integer for 7709 units) + its own asOf. `history` = append-only snapshots for the trend view. Do not hand-edit unless fixing a bad save.",
       "latest": {
         "units7709": {
-          "value": 1310000000,
-          "asOf": "2026-12-01",
-          "delta": -24500000
+          "value": 1247500000,
+          "asOf": "2026-12-02",
+          "delta": -62500000
         },
         "kospi": {
           "value": 4711.21,
@@ -52,34 +52,34 @@
           "pct": 0.66
         },
         "instNet": {
-          "value": -974,
+          "value": 690,
           "unit": "십억원",
-          "asOf": "2026-12-02"
+          "asOf": "2026-12-03"
         },
         "foreignNet": {
-          "value": 1020,
+          "value": 649,
           "unit": "십억원",
-          "asOf": "2026-12-02"
+          "asOf": "2026-12-03"
         },
         "retailNet": {
-          "value": -932,
+          "value": -2275,
           "unit": "십억원",
-          "asOf": "2026-12-02"
+          "asOf": "2026-12-03"
         },
         "foreignNetKq": {
-          "value": 186,
+          "value": 189,
           "unit": "십억원",
-          "asOf": "2026-12-02"
+          "asOf": "2026-12-03"
         },
         "instNetKq": {
-          "value": -200,
+          "value": 157,
           "unit": "십억원",
-          "asOf": "2026-12-02"
+          "asOf": "2026-12-03"
         },
         "retailNetKq": {
-          "value": -41,
+          "value": -362,
           "unit": "십억원",
-          "asOf": "2026-12-02"
+          "asOf": "2026-12-03"
         }
       },
       "history": [
@@ -6112,6 +6112,68 @@
             "value": 1310000000,
             "asOf": "2026-12-01"
           }
+        },
+        {
+          "savedAt": "2026-12-03T07:10:17.865Z",
+          "foreignNet": {
+            "value": 746,
+            "asOf": "2026-12-03"
+          },
+          "instNet": {
+            "value": 732,
+            "asOf": "2026-12-03"
+          },
+          "retailNet": {
+            "value": -2411,
+            "asOf": "2026-12-03"
+          },
+          "foreignNetKq": {
+            "value": 213,
+            "asOf": "2026-12-03"
+          },
+          "instNetKq": {
+            "value": 157,
+            "asOf": "2026-12-03"
+          },
+          "retailNetKq": {
+            "value": -387,
+            "asOf": "2026-12-03"
+          },
+          "units7709": {
+            "value": 1247500000,
+            "asOf": "2026-12-02"
+          }
+        },
+        {
+          "savedAt": "2026-12-03T11:10:17.638Z",
+          "foreignNet": {
+            "value": 649,
+            "asOf": "2026-12-03"
+          },
+          "instNet": {
+            "value": 690,
+            "asOf": "2026-12-03"
+          },
+          "retailNet": {
+            "value": -2275,
+            "asOf": "2026-12-03"
+          },
+          "foreignNetKq": {
+            "value": 189,
+            "asOf": "2026-12-03"
+          },
+          "instNetKq": {
+            "value": 157,
+            "asOf": "2026-12-03"
+          },
+          "retailNetKq": {
+            "value": -362,
+            "asOf": "2026-12-03"
+          },
+          "units7709": {
+            "value": 1247500000,
+            "asOf": "2026-12-02"
+          }
         }
       ],
       "series": {
@@ -9830,6 +9892,13 @@
             "unit": "units",
             "delta": -24500000,
             "pct": -1.84
+          },
+          {
+            "date": "2026-12-02",
+            "value": 1247500000,
+            "unit": "units",
+            "delta": -62500000,
+            "pct": -4.77
           }
         ],
         "foreignNet": [
@@ -10417,6 +10486,13 @@
           {
             "date": "2026-12-02",
             "value": 1020,
+            "unit": "십억원",
+            "delta": null,
+            "pct": null
+          },
+          {
+            "date": "2026-12-03",
+            "value": 649,
             "unit": "십억원",
             "delta": null,
             "pct": null
@@ -11010,6 +11086,13 @@
             "unit": "십억원",
             "delta": null,
             "pct": null
+          },
+          {
+            "date": "2026-12-03",
+            "value": 690,
+            "unit": "십억원",
+            "delta": null,
+            "pct": null
           }
         ],
         "retailNet": [
@@ -11586,6 +11669,13 @@
             "unit": "십억원",
             "delta": null,
             "pct": null
+          },
+          {
+            "date": "2026-12-03",
+            "value": -2275,
+            "unit": "십억원",
+            "delta": null,
+            "pct": null
           }
         ],
         "foreignNetKq": [
@@ -11886,6 +11976,13 @@
           {
             "date": "2026-12-02",
             "value": 186,
+            "unit": "십억원",
+            "delta": null,
+            "pct": null
+          },
+          {
+            "date": "2026-12-03",
+            "value": 189,
             "unit": "십억원",
             "delta": null,
             "pct": null
@@ -12192,6 +12289,13 @@
             "unit": "십억원",
             "delta": null,
             "pct": null
+          },
+          {
+            "date": "2026-12-03",
+            "value": 157,
+            "unit": "십억원",
+            "delta": null,
+            "pct": null
           }
         ],
         "retailNetKq": [
@@ -12495,11 +12599,18 @@
             "unit": "십억원",
             "delta": null,
             "pct": null
+          },
+          {
+            "date": "2026-12-03",
+            "value": -362,
+            "unit": "십억원",
+            "delta": null,
+            "pct": null
           }
         ]
       },
       "lastFetch": {
-        "at": "2026-12-02T11:10:18.277Z",
+        "at": "2026-12-03T11:10:17.638Z",
         "by": "schedule",
         "ok": false,
         "changed": true,
@@ -12510,9 +12621,9 @@
         },
         "report": [
           "KOFIA FAILED — fetch failed",
-          "KRX KOSPI: 2026-12-02 foreign 1020 · inst -974 · retail -932 (십억원)",
-          "KRX KOSDAQ: 2026-12-02 foreign 186 · inst -200 · retail -41 (십억원)",
-          "CSOP 7709: 2026-12-01 1310.0M units (-24.5M)"
+          "KRX KOSPI: 2026-12-03 foreign 649 · inst 690 · retail -2275 (십억원)",
+          "KRX KOSDAQ: 2026-12-03 foreign 189 · inst 157 · retail -362 (십억원)",
+          "CSOP 7709: 2026-12-02 1247.5M units (-62.5M)"
         ]
       }
     },
@@ -22716,7 +22827,7 @@
           "inputs": {
             "weightedRecessionProb": 16.8,
             "cpi": 3.71725,
-            "kalshi2027": 28,
+            "kalshi2027": 27,
             "tape": {
               "gold": "down",
               "tlt": "down",
@@ -22731,10 +22842,10 @@
             "ladderSpread": 4.49,
             "u3": 4.1,
             "empPop": 59.3,
-            "oas": 3.6,
-            "tenY": 4.93,
-            "twoY": 4.74,
-            "consensusAlive": 0.989,
+            "oas": 3.51,
+            "tenY": 5.06,
+            "twoY": 4.84,
+            "consensusAlive": 1,
             "regimeVintage": "fresh"
           },
           "axes": {
@@ -22742,7 +22853,7 @@
               "state": "turning-down",
               "lean": 1,
               "market": {
-                "verdict": "SOFTENING",
+                "verdict": "CONTRACTING",
                 "lean": -1,
                 "usable": 5,
                 "of": 5
@@ -22782,34 +22893,34 @@
                 "of": 3
               }
             },
-            "quadrant": "ref",
-            "quadrantRead": "growth firm, inflation cool"
+            "quadrant": null,
+            "quadrantRead": "between regimes — growth flat and turning down, inflation steady and cooling"
           },
           "state": {
             "regime": {
-              "id": "ref",
+              "id": "def",
               "probs": {
-                "ref": 42,
-                "inf": 21,
-                "stag": 12,
-                "def": 25
+                "ref": 25,
+                "inf": 20,
+                "stag": 25,
+                "def": 30
               },
-              "g": 0.13,
-              "gDrift": -0.45,
-              "i": -0.23,
-              "iDrift": -1.67,
-              "drifting": "def"
+              "g": -0.06,
+              "gDrift": -0.85,
+              "i": -0.06,
+              "iDrift": -1.33,
+              "drifting": null
             },
             "conditions": {
-              "score": 65.5,
+              "score": 61.4,
               "band": "caution",
               "comps": {
-                "credit": 70,
-                "equityVol": 54,
-                "ratesVol": 50,
-                "realYield": 68,
+                "credit": 59,
+                "equityVol": 46,
+                "ratesVol": 49,
+                "realYield": 74,
                 "funding": 100,
-                "breadth": 45,
+                "breadth": 40,
                 "dollar": 100
               }
             },
@@ -22818,11 +22929,124 @@
               "hikeOdds": 100,
               "liq4w": 84
             },
-            "sizing": 0.61,
-            "stage": 2
+            "sizing": 0.54,
+            "stage": 4
           },
           "source": "client+cron",
-          "loggedAt": "2026-12-02T13:49:19.155Z"
+          "loggedAt": "2026-12-02T23:19:19.485Z"
+        },
+        {
+          "date": "2026-12-03",
+          "stagflation_p": 36,
+          "reflationary_p": 37,
+          "deflationary_p": 22,
+          "inflationary_p": 5,
+          "hawkish_repricing": null,
+          "live_regime": "ref",
+          "view_regime": null,
+          "pinned": null,
+          "hyg_chg": null,
+          "hyg_qqq_divergence": null,
+          "inputs": {
+            "weightedRecessionProb": 16.8,
+            "cpi": 3.71725,
+            "kalshi2027": 29,
+            "tape": null,
+            "ladderSpread": null,
+            "u3": 4.1,
+            "empPop": 59.3,
+            "oas": 3.51,
+            "tenY": 5.06,
+            "twoY": 4.84,
+            "consensusAlive": 0.994,
+            "regimeVintage": "fresh"
+          },
+          "axes": {
+            "growth": {
+              "state": "turning-down",
+              "lean": 1,
+              "market": {
+                "verdict": "CONTRACTING",
+                "lean": -1,
+                "usable": 5,
+                "of": 5
+              },
+              "weekly": {
+                "verdict": "EXPANDING",
+                "lean": 1,
+                "usable": 4,
+                "of": 4
+              },
+              "monthly": {
+                "verdict": "EXPANDING",
+                "lean": 1,
+                "usable": 4,
+                "of": 4
+              }
+            },
+            "inflation": {
+              "state": "turning-cool",
+              "lean": 1,
+              "market": {
+                "verdict": "COOLING",
+                "lean": -1,
+                "usable": 3,
+                "of": 3
+              },
+              "nowcast": {
+                "verdict": "HOT",
+                "lean": 1,
+                "usable": 2,
+                "of": 2
+              },
+              "printed": {
+                "verdict": "HOT",
+                "lean": 1,
+                "usable": 2,
+                "of": 3
+              }
+            },
+            "quadrant": null,
+            "quadrantRead": "between regimes — growth flat and turning down, inflation steady and cooling"
+          },
+          "state": {
+            "regime": {
+              "id": "stag",
+              "probs": {
+                "ref": 16,
+                "inf": 29,
+                "stag": 35,
+                "def": 20
+              },
+              "g": -0.06,
+              "gDrift": -0.85,
+              "i": 0.16,
+              "iDrift": -1.33,
+              "drifting": "def"
+            },
+            "conditions": {
+              "score": 69.4,
+              "band": "caution",
+              "comps": {
+                "credit": 59,
+                "equityVol": 86,
+                "ratesVol": 49,
+                "realYield": 74,
+                "funding": 100,
+                "breadth": 40,
+                "dollar": 100
+              }
+            },
+            "policy": {
+              "stance": "tightening",
+              "hikeOdds": 100,
+              "liq4w": 84
+            },
+            "sizing": 0.55,
+            "stage": 2
+          },
+          "source": "cron",
+          "loggedAt": "2026-12-03T13:49:20.200Z"
         }
       ]
     },
@@ -26517,10 +26741,10 @@
           "fwd": {
             "QQQ_1": -0.65,
             "QQQ_3": 3.14,
-            "QQQ_5": null,
+            "QQQ_5": 4.41,
             "SOXX_1": -0.5,
             "SOXX_3": 7.22,
-            "SOXX_5": null
+            "SOXX_5": 9.75
           },
           "realised": {
             "QQQ": {
@@ -26817,10 +27041,10 @@
           },
           "fwd": {
             "QQQ_1": 1.1,
-            "QQQ_3": null,
+            "QQQ_3": 2.35,
             "QQQ_5": null,
             "SOXX_1": 2.86,
-            "SOXX_3": null,
+            "SOXX_3": 5.29,
             "SOXX_5": null
           },
           "realised": {
@@ -27114,6 +27338,155 @@
           "plans": {
             "verdict": "check",
             "p": 0.42
+          },
+          "fwd": {
+            "QQQ_1": -0.56,
+            "QQQ_3": null,
+            "QQQ_5": null,
+            "SOXX_1": -2.55,
+            "SOXX_3": null,
+            "SOXX_5": null
+          },
+          "realised": {
+            "QQQ": {
+              "date": "2026-12-02",
+              "r": 0.67
+            },
+            "SPY": {
+              "date": "2026-12-02",
+              "r": 0.51
+            }
+          }
+        },
+        {
+          "date": "2026-12-03",
+          "at": "2026-12-03T12:50:17.554Z",
+          "as_of": "2026-12-02",
+          "target": "2026-12-03",
+          "rows": {
+            "hyg_lqd": {
+              "v": 0.723,
+              "s": "on"
+            },
+            "hy_oas": {
+              "v": -21,
+              "s": "on"
+            },
+            "ust10y": {
+              "v": 17.2,
+              "s": "off"
+            },
+            "move": {
+              "v": 63,
+              "s": "neutral"
+            },
+            "brent_box": {
+              "v": 25.1,
+              "s": "neutral"
+            },
+            "cushion": {
+              "v": 25,
+              "s": "neutral"
+            },
+            "vix_rv": {
+              "v": 0.671,
+              "s": "off"
+            },
+            "vix9d_vix": {
+              "v": null,
+              "s": null
+            },
+            "skew": {
+              "v": 88.69,
+              "s": "off"
+            },
+            "put_call": {
+              "v": null,
+              "s": null
+            },
+            "opex": {
+              "v": 11,
+              "s": "neutral"
+            },
+            "buyback_blackout": {
+              "v": 6.8,
+              "s": "on"
+            },
+            "month_end_rebalance": {
+              "v": 1.84,
+              "s": "neutral"
+            },
+            "rsp_qqq": {
+              "v": 3.024,
+              "s": "on"
+            },
+            "breadth": {
+              "v": 2.3,
+              "s": "on"
+            },
+            "igv_smh": {
+              "v": 11.349,
+              "s": "off"
+            },
+            "soxx_ma": {
+              "v": 1,
+              "s": "off"
+            },
+            "qqq_ma": {
+              "v": 1,
+              "s": "off"
+            },
+            "kospi": {
+              "v": 3.167,
+              "s": "on"
+            },
+            "btc_ma": {
+              "v": 0,
+              "s": "off"
+            },
+            "btc_qqq": {
+              "v": -21.716,
+              "s": "off"
+            },
+            "eth_btc": {
+              "v": 4.214,
+              "s": "neutral"
+            },
+            "btc_dd": {
+              "v": -47.353,
+              "s": "off"
+            },
+            "ai_narrative": {
+              "v": null,
+              "s": null
+            }
+          },
+          "clusters": {
+            "macro": "on",
+            "dealers": "off",
+            "tape": "neutral",
+            "narrative": null
+          },
+          "lean": "neutral",
+          "call": {
+            "QQQ": {
+              "median_r": 1.07,
+              "p1": 0.57,
+              "zone": "trade",
+              "p_trend": 0.52,
+              "conflict": null
+            },
+            "SPY": {
+              "median_r": 0.97,
+              "p1": 0.47,
+              "zone": "selective",
+              "p_trend": 0.49,
+              "conflict": null
+            }
+          },
+          "plans": {
+            "verdict": "check",
+            "p": 0.41
           },
           "fwd": null,
           "realised": null
