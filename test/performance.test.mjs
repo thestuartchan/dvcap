@@ -117,5 +117,15 @@ const near = (n, g, w, tol = 1e-9) => eq(`${n} (${g} ≈ ${w})`, g != null && Ma
   eq('no fallback for other errors, or when there is no separate query', [perfFallbackQueryId('timeout', 'P1', 'D1'), perfFallbackQueryId('1003', 'D1', 'D1')], [null, null]);
 }
 
+// ── IBKR'S 365-DAY WINDOW ──
+{
+  const { nextBackfill: nb, nextMtmMonth, windowStart } = await import('../lib/performanceStore.js');
+  eq('the window starts 365 days back (the read of 2 Dec reached 2 Dec 2025)', windowStart('2026-12-03'), '2025-12-03');
+  eq('a gap older than the window is not asked for (it answers 1003 forever)', nb({ nav: { '2025-12-02': {} } }, { start: '2025-12-01', today: '2026-12-03' }), null);
+  eq('…a gap inside it still is', nb({ nav: { '2025-12-20': {} } }, { start: '2025-12-01', today: '2026-12-03' }), { from: '2025-12-03', to: '2025-12-19' });
+  const M = { months: { '2026-12': { at: '2026-12-03T10:00:00Z' } } };
+  eq('a month that starts before the window is left to the daily chain; the next one is read', nextMtmMonth(M, { start: '2025-12-01', today: '2026-12-03' }), { month: '2026-01', from: '2026-01-01', to: '2026-01-31' });
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);
