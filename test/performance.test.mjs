@@ -98,5 +98,16 @@ const near = (n, g, w, tol = 1e-9) => eq(`${n} (${g} ≈ ${w})`, g != null && Ma
   eq('no Cash Transactions section: said in words', /tick Cash Transactions/.test(q.note), true);
 }
 
+// ── TWO SAVED QUERIES (daily + IBKR_FLEX_PERF_QUERY_ID) ──
+{
+  const daily = '<FlexQueryResponse><EquitySummaryInBase><EquitySummaryByReportDateInBase reportDate="20261201" total="1000" /></EquitySummaryInBase></FlexQueryResponse>';
+  const perf = '<FlexQueryResponse><CashTransactions><CashTransaction type="Deposits/Withdrawals" amount="50" currency="USD" fxRateToBase="1" reportDate="20261201" transactionID="9" /></CashTransactions><ChangeInNAV startingValue="1" endingValue="2" twr="1" /></FlexQueryResponse>';
+  const a = mergeStatement({ nav: {}, flows: {} }, perf, { at: 'a', source: 'perf' });
+  const b = mergeStatement(a.doc, daily, { at: 'b', source: 'daily' });
+  eq('a daily read without cash does not hide the performance query\'s cash', [b.doc.sections.nav, b.doc.sections.cash, b.doc.sections.changeInNav], [true, true, true]);
+  eq('…each query keeps its own sections', [b.doc.sectionsBy.daily.cash, b.doc.sectionsBy.perf.cash], [false, true]);
+  eq('…and the deposit from the performance query is kept', Object.keys(b.doc.flows), ['c:9']);
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);
