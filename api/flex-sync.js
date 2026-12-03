@@ -38,7 +38,7 @@ const PENDING_TTL_S = 15 * 60;
 const SYNC_BUDGET_MS = 50000;
 import { derivePosition, splitIntoTrades } from '../lib/positions.js';
 import { parseOptionEae, eaeSectionPresent } from '../lib/optionExpiry.js';
-import { optionPlans, positionsByContract, costsByContract, planLine, planFix, autoApplies, applyPlans, ledgerWindow, sameTradeCards, sameTradeLine, rolledContracts, coveredBy, entrylessCards, entrylessLine } from '../lib/optionLedger.js';
+import { optionPlans, positionsByContract, costsByContract, planLine, planFix, autoApplies, onlyExpiries, applyPlans, ledgerWindow, sameTradeCards, sameTradeLine, rolledContracts, coveredBy, entrylessCards, entrylessLine } from '../lib/optionLedger.js';
 import { parseTrades, tradeSections, planTrades, applyPlan, verify, planTouches, summariseTrades, unrecordedTrades, dropCreatedAdds, partialBatch } from '../lib/flexTrades.js';
 import { fetchStatement, reconcile, summarise, summariseActionable, signatureOf, planAck, reconcilingFill, flexEnv, perfQueryId, flexConfigured, isoDate, optionFindings, addLabel, cashBookOf, optionMarksOf, classOf, optionContractOf } from '../lib/flex.js';
 import { post, webhookFromEnv, privateWebhookFromEnv } from '../lib/discord.js';
@@ -227,8 +227,8 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
     rec.adds = rec.adds.filter(r => !covered(r));
     result.adds = rec.adds;
   }
-  // Only expirations at 0 are written without asking (scheduled runs, as before); everything else
-  // is offered with the fills filled in.
+  // IBKR's orders and expirations are written without asking on scheduled runs (lib/optionLedger.js
+  // autoApplies); rolls, splits and exercises are offered with the fills filled in.
   const autoPlans = plans.filter(autoApplies);
   const plannedIds = new Set(plans.filter(p => p.state === 'plan' || !historyShort).map(p => p.rowId));
   result.expiries = { closes: autoPlans.map(p => ({ id: p.rowId, root: p.root, contract: p.contract, date: p.fills.at(-1)?.date || null })), waiting: [] };
@@ -370,7 +370,9 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
     // to the channel.
     nav: got.statement.nav || null,
     applied: !!(fresh.length || plan.ack.length || (apply && tradeRows) || closingExpiries),
-    expired: closingExpiries ? autoPlans.map(p => p.contract) : [],
+    expired: closingExpiries ? autoPlans.filter(onlyExpiries).map(p => p.contract) : [],
+    // Option cards closed, reduced or added to from IBKR's orders, written without a click.
+    optionsRecorded: closingExpiries ? autoPlans.filter(p => !onlyExpiries(p)).map(p => p.contract) : [],
     // Counts for the console's status line (lib/flexStatus.js) — how many of the statement's
     // positions the console agrees with, so a quiet run reads as checked rather than as absent.
     agree: rec.agree.length,

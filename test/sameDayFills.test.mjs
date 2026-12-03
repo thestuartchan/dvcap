@@ -80,7 +80,7 @@ const FCX_NOTE = validateNote({ id: 'fcx-nov-75-85c', kind: 'open', trade_date: 
   expected: { qty: 8, price: 2.70, tolerance_pct: 3 } }).note;
 const zeroDte = opt({ u: 'SPY', conid: 9201, k: 780, exp: '20261012', r: 'C', side: 'BUY', q: 5, px: 1.2, oid: 900010 });
 const oneDte = opt({ u: 'IWM', conid: 9202, k: 250, exp: '20261013', r: 'P', side: 'BUY', q: 3, px: 0.8, oid: 900011 });
-const qqq = opt({ u: 'QQQ', conid: 9203, k: 760, exp: '20261120', r: 'C', side: 'BUY', q: 1, px: 9.0, oid: 900012 });
+const qqq = opt({ u: 'QQQ', conid: 9203, k: 760, exp: '20261016', r: 'C', side: 'BUY', q: 1, px: 9.0, oid: 900012 });
 // One report is one level of detail; this one is ORDER, as the query is set up (the PR's steps).
 const SOFI = stk({ sym: 'SOFI', conid: 7001, side: 'BUY', q: 150, px: 20.01, oid: 900002, c: -1, t: '101530' });
 const sameDay = parseTradeConfirms(tc([...FCX, SOFI, zeroDte, oneDte, qqq]));
