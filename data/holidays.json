@@ -273,7 +273,7 @@
   },
   "_uae": {
     "source": "DFM circulars (annual calendar, holiday, closure and resumption circulars); UAE public calendar for years DFM has not published",
-    "checkedAt": "2026-11-27T14:15:55.104Z",
+    "checkedAt": "2026-12-04T23:28:40.195Z",
     "basis": {
       "2026": "dfm-annual",
       "2027": "feed"
