@@ -58,6 +58,9 @@ const st = parseStatement(xml);
 eq(`a QQQ option within ${JOURNAL_ONLY_MAX_DTE} days of expiry is still the journal's`, !!journalOnlyOption('QQQ', { expiry: '2026-10-16', opened: ASOF }), true);
 eq('one six months out is not', journalOnlyOption('QQQ', { expiry: '2027-03-19', opened: ASOF }), null);
 eq('no dates: the old answer (the journal\'s)', !!journalOnlyOption('QQQ'), true);
+eq(`a SPY option within ${JOURNAL_ONLY_MAX_DTE} days is the journal's too`, !!journalOnlyOption('SPY', { expiry: '2026-10-16', opened: ASOF }), true);
+eq('a far-dated SPY option is a position', journalOnlyOption('SPY', { expiry: '2027-03-19', opened: ASOF }), null);
+eq('a SPY option with no dates stays with the book', journalOnlyOption('SPY'), null);
 eq('another root is never the journal\'s by kind', journalOnlyOption('ZZZ', { expiry: '2026-10-15', opened: ASOF }), null);
 eq('same-day drafts: a far-dated QQQ combo is offered, a near-dated one withheld',
   [skipOnSameDay({ type: 'COMBO', root: 'QQQ', date: ASOF, legs: [{ expiry: '2027-03-19' }, { expiry: '2027-03-19' }] }),
