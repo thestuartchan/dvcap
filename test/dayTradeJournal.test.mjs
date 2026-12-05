@@ -36,6 +36,9 @@ eq('a QQQ option held for days is held back too (past copy calls were QQQ swings
   eq('settle: a ticked one stays as a copy trade, an unticked one past 14 days leaves, a recent one waits', [st.kept, st.expired, st.changed, st.weeks.flatMap(w => w.trades.map(t => [t.id, t.reason]))],
     [1, 1, ['2030-W10'], [['t1', COPY_REASON], ['t3', 'opened and closed the same session'], ['t4', REVIEW_REASON]]]);
   eq('settle: the week total follows', st.weeks[0].pnlUsd, -90);
+  const nc = settleReviews(wk, { copyIds: new Set(['t1']), notCopyIds: new Set(['t4', 't1']), now: new Date('2030-03-15T00:00:00Z') });
+  eq('settle: one ticked not a copy leaves at once, before its 14 days; a copy tick wins over both', [nc.kept, nc.rejected, nc.changed, nc.weeks.flatMap(w => w.trades.map(t => t.id))],
+    [1, 1, ['2030-W10', '2030-W12'], ['t1', 't2', 't3']]);
 }
 eq('QQQ 0DTE in and out the same day is', journalReason(RT({ kind: 'option', underlying: 'QQQ', dte: 0, openedAt: '2026-11-10T15:00:00Z', closedAt: '2026-11-10T15:20:00Z' })), 'opened and closed the same session');
 eq('a Hong Kong morning is filed under Hong Kong\'s day, not New York\'s day before', [sessionDate('2030-03-06T01:45:00Z', { underlying: '0000.HK' }), nyDate('2030-03-06T01:45:00Z')], ['2030-03-06', '2030-03-05']);
