@@ -52,7 +52,10 @@ eq('FX conversion goes to the residual', sleeveOfRow(rowFor(mtm[7], ROWS), mtm[7
 // ── WHICH MONTH NEXT ──
 {
   const today = '2026-12-02';
-  eq('first: the current month to date', nextMtmMonth({ months: {} }, { start: '2026-10-15', today }), { month: '2026-12', from: '2026-12-01', to: today });
+  eq('first: the current month to the last session before today (a statement never covers today)', nextMtmMonth({ months: {} }, { start: '2026-10-15', today }), { month: '2026-12', from: '2026-12-01', to: '2026-12-01' });
+  eq('on a month\'s first session the current month waits; the oldest open month goes', nextMtmMonth({ months: {} }, { start: '2026-10-15', today: '2026-12-01' }), { month: '2026-10', from: '2026-10-15', to: '2026-10-31' });
+  eq('a Monday reads to the Friday before', nextMtmMonth({ months: {} }, { start: '2026-10-15', today: '2026-12-07' })?.to, '2026-12-04');
+  eq('after a 1003 on the current month, the earlier months get the rest of the day', nextMtmMonth({ months: {}, curSkip: today }, { start: '2026-10-15', today })?.month, '2026-10');
   const cur = { months: { '2026-12': { at: '2026-12-02T14:00:00Z' } } };
   eq('then the oldest month not final, from the start date', nextMtmMonth(cur, { start: '2026-10-15', today }), { month: '2026-10', from: '2026-10-15', to: '2026-10-31' });
   const all = { months: { ...cur.months, '2026-10': { final: true }, '2026-11': { final: true } } };
