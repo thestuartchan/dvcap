@@ -1,6 +1,6 @@
 {
  "_README": "Supplier, customer and competitor links read from each company's own latest annual report on EDGAR, plus its latest 10-Q when filed after it (scripts/supplychain-build.mjs; method in docs/supply-chain.md). Each link quotes the sentence and names the filing it came from. relation = what the counterparty is to the filer. named=false is an anonymised customer as the filing states it.",
- "_generated": "2026-11-29T13:46:46.401Z",
+ "_generated": "2026-12-06T13:57:09.630Z",
  "companies": {
   "AAPL": {
    "cik": 320193,
@@ -1652,7 +1652,7 @@
   "MRVL": {
    "cik": 1835632,
    "name": "Marvell Technology, Inc.",
-   "asOf": "2026-08-28",
+   "asOf": "2026-12-01",
    "filing": {
     "form": "10-K",
     "accession": "0001835632-26-000011",
@@ -1661,9 +1661,9 @@
    },
    "quarter": {
     "form": "10-Q",
-    "accession": "0001835632-26-000025",
-    "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000025/mrvl-20260801.htm",
-    "date": "2026-08-28"
+    "accession": "0001835632-26-000034",
+    "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000034/mrvl-20261031.htm",
+    "date": "2026-12-01"
    },
    "links": [
     {
