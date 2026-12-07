@@ -67,6 +67,9 @@ function fakeKv() {
 {
   eq('a route that says ok:false is a failure, with its reason', outcomeOf(200, { ok: false, why: 'already sent today' }, 5), { ok: false, status: 200, ms: 5, note: 'already sent today' });
   eq('an HTTP error is a failure', outcomeOf(500, null, 1).ok, false);
+  eq('a job marked logState records what an ok run did: step, state and month labels only', outcomeOf(200, { ok: true, step: 'sleeves', state: 'read', month: '2026-01', days: 21, instruments: 40 }, 9, { logState: true }), { ok: true, status: 200, ms: 9, done: 'sleeves · read · 2026-01' });
+  eq('without logState nothing extra is recorded', outcomeOf(200, { ok: true, state: 'read' }, 9).done ?? null, null);
+  eq('a label that is not a short plain string is left out', outcomeOf(200, { ok: true, state: { x: 1 }, month: 'x'.repeat(200) }, 9, { logState: true }).done ?? null, null);
   const w = await runJob({ id: 'wf', workflow: 'some.yml' }, { dispatch: async (wf) => ({ ok: wf === 'some.yml', status: 204 }) });
   eq('a workflow job dispatches its workflow', [w.ok, w.status], [true, 204]);
   let seen = null;

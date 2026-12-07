@@ -67,7 +67,7 @@ async function cronTick(req, res) {
     dispatch: (wf) => dispatchOne(wf, { env: process.env, fetchImpl: fetch, now: new Date() }),
   });
   // One line per tick that ran something: job, slot, verdict. Nothing from the routes' answers.
-  if (out.ran?.length) console.log(`[cron] ${out.ran.map(r => `${r.id}@${r.slot.slice(11, 16)}Z ${r.ok ? 'ok' : 'FAIL'} ${r.status ?? '-'} ${r.ms}ms${r.ok || !r.note ? '' : ` (${r.note})`}`).join(' · ')}`);
+  if (out.ran?.length) console.log(`[cron] ${out.ran.map(r => `${r.id}@${r.slot.slice(11, 16)}Z ${r.ok ? 'ok' : 'FAIL'} ${r.status ?? '-'} ${r.ms}ms${r.ok ? (r.done ? ` (${r.done})` : '') : r.note ? ` (${r.note})` : ''}`).join(' · ')}`);
   // A failed job tells Stu in the private channel, once per outage (and at most once per New York day). The note is the
   // route's own error line (lib/cronRouter.js outcomeOf keeps nothing else from its answer).
   // A retryable failure with a retry slot still to come stays quiet: only the last try alerts.
