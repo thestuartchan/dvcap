@@ -54,7 +54,7 @@ const row = (o = {}) => ({
   ok('but the price is there', whole.includes('0.7121'));
   ok('and the symbol', whole.includes('PONS'));
   ok('the footer dates the prices without reciting a disclaimer',
-     card.embeds[card.embeds.length - 1].footer.text === 'Market prices at time of post');
+     card.embeds[card.embeds.length - 1].footer.text === 'Market prices at time of post · % = 7-day change');
 }
 
 // ── MATERIALITY, ON NOTIONAL RATHER THAN QUANTITY ────────────────────────────
@@ -123,11 +123,11 @@ const row = (o = {}) => ({
 
   const empty = buildWalletCard([], []);
   eq('a quiet day says so rather than rendering blank',
-     empty.embeds[0].description.split('\n\n')[1], '_No changes today._');
+     empty.embeds[0].description.split('\n\n')[1], '_No changes this week._');
   ok('and still dates its prices', /at time of post/i.test(JSON.stringify(empty)));
   // A malformed event is dropped rather than rendered as "undefined".
   eq('unknown event kinds are dropped',
-     buildWalletCard([{ kind: 'wat', symbol: 'X' }], []).embeds[0].description.split('\n\n')[1], '_No changes today._');
+     buildWalletCard([{ kind: 'wat', symbol: 'X' }], []).embeds[0].description.split('\n\n')[1], '_No changes this week._');
 }
 
 // ── THE ENTRY PRICE IS GONE, AND CANNOT COME BACK BY ACCIDENT ────────────────
@@ -295,7 +295,7 @@ const row = (o = {}) => ({
   // Dropped silently, by decision — the note that used to name them was more noise than the rows
   // it replaced. Nothing about a thin chain reaches the card at all.
   eq('a quiet day with thin chains says just that',
-     card.embeds[0].description.split('\n\n')[1], '_No changes today._');
+     card.embeds[0].description.split('\n\n')[1], '_No changes this week._');
   ok('the dropped chains are not named', !/Ethereum|Arbitrum/.test(card.embeds[0].description));
   ok('nor is anything they hold', !/\bETH\b/.test(card.embeds[0].description));
 
@@ -317,7 +317,7 @@ const row = (o = {}) => ({
   eq('a wallet of nothing but thin chains is still one embed', allThin.embeds.length, 1);
   ok('which still carries the footer', !!allThin.embeds[0].footer);
   eq('and reads as a quiet day rather than a broken card',
-     allThin.embeds[0].description.split('\n\n')[1], '_No changes today._');
+     allThin.embeds[0].description.split('\n\n')[1], '_No changes this week._');
 }
 
 // ── PERPS ────────────────────────────────────────────────────────────────────
@@ -434,10 +434,10 @@ const row = (o = {}) => ({
   const c = buildWalletCard([], [h('PONS', 'Robinhood Chain'), h('NUDES', 'Robinhood Chain')], { env: {} }).embeds[0];
 
   ok('there is no author slot to jump the title', !('author' in c));
-  eq('the title comes first', c.title, '📊 Daily Summary');
+  eq('the title comes first', c.title, '📊 Weekly Summary');
   ok('and the wallet line is inside the description, after it',
      c.description.startsWith(`${SERVER_EMOJI.Wallet} **Wallet**`));
-  ok('the day follows the header', c.description.split('\n\n')[1] === '_No changes today._');
+  ok('the day follows the header', c.description.split('\n\n')[1] === '_No changes this week._');
 
   eq('the mark needs nothing configured: the server logo', headerMark({}), '<:Metamask:1547031346071736392>');
   eq('and the fox is still the last resort', WALLET_MARK, '🦊');
@@ -496,10 +496,10 @@ const row = (o = {}) => ({
 // custom mark stays on the first description line, where Discord will draw it.
 {
   const c = buildWalletCard([], [], { env: {} }).embeds[0];
-  eq('the title carries a unicode mark', c.title, '📊 Daily Summary');
+  eq('the title carries a unicode mark', c.title, '📊 Weekly Summary');
   ok('and still no custom emoji, which would print as text', !/<:/.test(c.title));
-  eq('the mark is a parameter', buildWalletCard([], [], { titleMark: '🧾', env: {} }).embeds[0].title, '🧾 Daily Summary');
-  eq('and can be turned off', buildWalletCard([], [], { titleMark: '', env: {} }).embeds[0].title, 'Daily Summary');
+  eq('the mark is a parameter', buildWalletCard([], [], { titleMark: '🧾', env: {} }).embeds[0].title, '🧾 Weekly Summary');
+  eq('and can be turned off', buildWalletCard([], [], { titleMark: '', env: {} }).embeds[0].title, 'Weekly Summary');
 }
 
 // ── A NAME THAT LOOKS LIKE ANOTHER, AND A TOKEN NOBODY ASKED FOR ────────────
@@ -561,7 +561,7 @@ const row = (o = {}) => ({
   const card = buildWalletCard(diffHoldings(before, [real, eth, twinCyrillic]),
     publishable([real, eth, twinCyrillic]).map(r => walletPublicView(r, r.chain)));
   const desc = card.embeds[0].description;
-  ok('the card says no changes', /No changes today/.test(desc));
+  ok('the card says no changes', /No changes this week/.test(desc));
   eq('and lists PONS once', (desc.match(/PONS/g) || []).length, 1);
   ok('and never the twin', !desc.includes('\u041e') && !desc.includes('0.5782'));
 }

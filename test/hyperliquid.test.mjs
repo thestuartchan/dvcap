@@ -114,8 +114,10 @@ eq('max leverage travels too', [M.BTC.maxLeverage, M.WIF.maxLeverage], [40, 10])
   // DISTINCT types: spotMetaAndAssetCtxs is now sent from two places — fetchHlSpot when it has no
   // shared context, and fetchSpotContext, which exists so the wallet and the ledger pull the 270KB
   // payload once between them. Two call sites of one read is not a wider surface.
-  eq('five read requests and no others', types,
-     ['clearinghouseState', 'frontendOpenOrders', 'metaAndAssetCtxs', 'spotClearinghouseState',
+  // candleSnapshot (8 Dec 2026): public hourly price history for the weekly wallet card's 7-day
+  // change. It carries a market name, never the address.
+  eq('six read requests and no others', types,
+     ['candleSnapshot', 'clearinghouseState', 'frontendOpenOrders', 'metaAndAssetCtxs', 'spotClearinghouseState',
       'spotMetaAndAssetCtxs']);
   // Structural rather than a restatement of the list above: every read this venue offers is named
   // for the thing it RETURNS — a ...State, a set of ...Ctxs, or a list of ...Orders. Its write verbs
@@ -127,8 +129,8 @@ eq('max leverage travels too', [M.BTC.maxLeverage, M.WIF.maxLeverage], [40, 10])
   // both — and it is sent to /exchange, which the assertion two lines above forbids outright. The
   // endpoint check is the real lock; this one is the tripwire that makes a new read deliberate.
   ok('and every one of them is named for a thing, not an action',
-     types.every(t => /(State|Ctxs|Orders)$/.test(t)));
-  ok('the write verb would still fail this pattern', !/(State|Ctxs|Orders)$/.test('order'));
+     types.every(t => /(State|Ctxs|Orders|Snapshot)$/.test(t)));
+  ok('the write verb would still fail this pattern', !/(State|Ctxs|Orders|Snapshot)$/.test('order'));
 
   // THE ADDRESS COMES FROM THE ENVIRONMENT, never from a caller. A route that took it as a
   // parameter would be a way to read anyone's account through this deployment.
