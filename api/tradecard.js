@@ -43,7 +43,7 @@ import { runSenate, runOge, runOgeAnnual } from '../lib/officials.js';
 import { secUserAgent } from '../lib/secDes.js';
 import HOLIDAYS from '../data/holidays.json' with { type: 'json' };
 import { fetchWallets } from '../lib/wallet.js';
-import { fetchSpotContext, fetchHyperliquid, fetchHlAccount, fetchHlSpot, fetchHlOrders } from '../lib/hyperliquid.js';
+import { fetchSpotContext, fetchHyperliquid, fetchHlAccount, fetchHlSpot, fetchHlOrders, fetchWeekChanges } from '../lib/hyperliquid.js';
 import { diffHoldings, walletPublicView, buildWalletCard, mergePending, perpPublicView, publishable, inheritProvenance, rememberProvenance, applyMemory, publishReport, pinsFromMemory, symbolKey, carryUnanswered } from '../lib/walletcard.js';
 
 // A row's symbol is what you call it; the quote feed may call it something else. Mirrors the tab's
@@ -257,8 +257,8 @@ const authorised = (req) => gate(req);   // async — the caller must await it
 // window to a day. Detection still runs every half hour because a position opened and closed between
 // two daily posts would otherwise never have existed: the snapshot either side of it is identical.
 //
-// AND WHY IT POSTS EVEN ON A QUIET DAY. A card that appears only when something happened makes its
-// own presence the signal. A card every day at the same hour says nothing by existing.
+// AND WHY IT POSTS EVEN ON A QUIET WEEK. A card that appears only when something happened makes its
+// own presence the signal. A card every Sunday at the same hour says nothing by existing.
 // PUBLISHING IS OPPORTUNISTIC, NOT BOUND TO ONE CRON FIRING.
 //
 // It used to publish only when GitHub reported the schedule as '0 22 * * *'. GitHub's scheduler
@@ -270,15 +270,19 @@ const authorised = (req) => gate(req);   // async — the caller must await it
 // So the hour decides, not which cron woke us: at or after PUBLISH_HOUR_UTC, if today's card has
 // not gone out, this run sends it. Any surviving run in the evening carries the day, and the
 // once-a-day guarantee comes from a recorded date rather than from a timer nobody controls.
+// WEEKLY SINCE 8 DEC 2026 (Stu): Sundays only. Detection still runs hourly and buffers every buy and
+// sell until the post, so the Sunday card carries the whole week; the % beside each token is its
+// 7-day move (lib/hyperliquid.js fetchWeekChanges).
 export const PUBLISH_HOUR_UTC = 22;
+export const PUBLISH_DAY_UTC = 0; // Sunday
 export const utcDate = (d = new Date()) => d.toISOString().slice(0, 10);
 
 // Exported so the rule is testable without a network or a Redis. Forced posts always go; otherwise
-// the hour must have come and today's card must not already have gone out.
+// it must be the publish day, the hour must have come, and today's card must not already have gone out.
 export function shouldPublish({ forced = false, clock = new Date(), lastPosted = null,
-                                hour = PUBLISH_HOUR_UTC } = {}) {
+                                hour = PUBLISH_HOUR_UTC, day = PUBLISH_DAY_UTC } = {}) {
   if (forced) return true;
-  return clock.getUTCHours() >= hour && lastPosted !== utcDate(clock);
+  return clock.getUTCDay() === day && clock.getUTCHours() >= hour && lastPosted !== utcDate(clock);
 }
 
 export async function refreshWallet({ post = false, clock = new Date() } = {}) {
@@ -312,7 +316,9 @@ export async function refreshWallet({ post = false, clock = new Date() } = {}) {
     c.rows.map(r => ({ coin: r.coin, chain: c.chain, total: r.total, price: r.price, thin: !!r.thin,
                        verified: !!r.verified, viaPool: !!r.viaPool, acquired: r.acquired ?? null, native: !!r.native,
                        // The contract, so tomorrow's read can tell this token from one wearing its name.
-                       address: r.address ?? null })));
+                       address: r.address ?? null,
+                       // The venue market that priced it, for the 7-day change on the weekly card.
+                       priceSrc: r.priceSrc ?? null })));
   // How the provenance check went, per chain — counts and reasons, never balances — so a morning
   // the history could not be read is visible in the run's answer rather than only in its effect.
   const provenance = {
@@ -324,7 +330,7 @@ export async function refreshWallet({ post = false, clock = new Date() } = {}) {
     inherited: 0,
   };
   if (hlSpot.ok) {
-    for (const r of hlSpot.rows) now.push({ coin: r.coin, chain: 'Hyperliquid', total: r.total, price: r.price, thin: !!r.thin, verified: true, viaPool: false, acquired: null });
+    for (const r of hlSpot.rows) now.push({ coin: r.coin, chain: 'Hyperliquid', total: r.total, price: r.price, thin: !!r.thin, verified: true, viaPool: false, acquired: null, priceSrc: r.priceSrc ?? null });
   }
 
   // PERPS ARE NOT DIFFED. A position is not a balance that went up or down — it has a direction, an
@@ -408,12 +414,16 @@ export async function refreshWallet({ post = false, clock = new Date() } = {}) {
   const lastPosted = lastPostedStamp;
   if (!shouldPublish({ forced: post, clock, lastPosted })) {
     return { ok: true, posted: false, detected: fresh.length, pending: pending.length,
-             due: `${PUBLISH_HOUR_UTC}:00Z`, lastPosted, provenance };
+             due: `Sun ${PUBLISH_HOUR_UTC}:00Z`, lastPosted, provenance };
   }
 
   // A carried chain's rows hold yesterday's prices; the card says "prices at time of post", so they
   // stay out of it. They exist only so the diff does not read a silent chain as a sale.
-  const holdings = publishable(now).filter(r => r.price != null && !held.carried.includes(r.chain)).map(r => walletPublicView(r, r.chain));
+  const shown = publishable(now).filter(r => r.price != null && !held.carried.includes(r.chain));
+  // The 7-day move replaces the 24-hour one on the card. Rows the venue does not price (pools, par)
+  // have no history to ask, so they show no % rather than a day's move passed off as a week's.
+  const week = await fetchWeekChanges(shown.map(r => ({ src: r.priceSrc, price: r.price })), { now: clock.getTime() });
+  const holdings = shown.map(r => walletPublicView({ ...r, changePercent: r.priceSrc ? (week.get(r.priceSrc) ?? null) : null }, r.chain));
   const card = buildWalletCard(pending, holdings, { perps });
   const r = await fetch(hook, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -422,7 +432,7 @@ export async function refreshWallet({ post = false, clock = new Date() } = {}) {
   // The buffer is drained ONLY on a confirmed post. A failed webhook that cleared it anyway would
   // swallow the day permanently — tomorrow's card would show a wallet that changed by itself.
   if (!r.ok) return { ok: false, posted: false, pending: pending.length, error: `discord HTTP ${r.status}` };
-  // The date is what makes it once-a-day; the buffer clearing is what makes it not repeat itself.
+  // The date is what makes it once per Sunday; the buffer clearing is what makes it not repeat itself.
   await kvSetJson(WALLET_PENDING_KEY, { events: [], at: clock.toISOString(), postedOn: today });
   return { ok: true, posted: true, events: pending.length, provenance };
 }

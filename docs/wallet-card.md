@@ -48,16 +48,23 @@ Written down so the next reader does not mistake the price and timing rules for 
 
 ## When it fires
 
-**Detection every 30 minutes, publication once a day at 22:00 UTC.** The two are split on purpose:
+**Detection every hour, publication once a week: Sundays at 22:00 UTC** (02:00 Monday, Dubai). Weekly
+since 8 Dec 2026, at Stu's request. The two are split on purpose:
 
-- Posting within half an hour of a trade puts that trade in a half-hour window, and on a quiet chain
-  the swaps of one obscure token in half an hour may number in the single digits. The post time is
-  itself the filter. Batching widens the window to a day.
-- Detection still runs every half hour because **a position opened and closed between two daily posts
-  would otherwise never have existed** — the snapshot either side of it is identical. Detect runs
-  buffer into `WALLET_PENDING_KEY` and post nothing; the daily run detects, publishes, then drains.
-- **It posts even on a quiet day.** A card that appears only when something happened makes its own
-  presence the signal. A card every day at the same hour says nothing by existing.
+- Posting within an hour of a trade puts that trade in a narrow window, and on a quiet chain the
+  swaps of one obscure token in an hour may number in the single digits. The post time is itself the
+  filter. Batching widens the window to a week.
+- Detection still runs hourly because **a position opened and closed between two posts would
+  otherwise never have existed**: the snapshot either side of it is identical. Detect runs buffer
+  into `WALLET_PENDING_KEY` and post nothing; the Sunday run detects, publishes, then drains. So the
+  card lists every buy, sell, add and trim of the week.
+- **It posts even on a quiet week.** A card that appears only when something happened makes its own
+  presence the signal. A card every Sunday at the same hour says nothing by existing.
+- **The % beside each token is its 7-day change**, from the venue's hourly candles
+  (`lib/hyperliquid.js` `fetchWeekChanges`: the open of the candle covering now − 7 days). Only
+  markets Hyperliquid quotes have that history; a pool-priced token or an assumed-par stablecoin
+  shows no % rather than a day's move passed off as a week's. The footer says
+  `% = 7-day change`.
 
 Folding a repeated detection is idempotent: identity is `(kind, symbol, chain)`, which since the
 entry price left is the whole event, so a run that buffered but failed to advance its snapshot
@@ -178,7 +185,7 @@ The header is the description's **first line** — `🦊 Wallet` — under `WALL
 
 It was briefly the embed's **author**, which takes an ordinary image URL and so rendered the real
 MetaMask logo with no setup at all. That slot is unusable here for a reason no configuration fixes:
-Discord renders `author` **above** `title`, always, so the wallet line landed on top of "Daily
+Discord renders `author` **above** `title`, always, so the wallet line landed on top of "Weekly
 Summary" and the card read back to front.
 
 Order beats fidelity. A unicode fox is not the MetaMask mark but it is the same animal, it renders
@@ -188,7 +195,7 @@ that same line, in the same order — so the id is an upgrade, never a prerequis
 ### The header mark, with a custom emoji
 
 The card carries two headers doing different jobs. The embed **title** says what the message is —
-`Daily Summary` — and is plain text. The first **description** line says whose wallet, and that is
+`Weekly Summary` — and is plain text. The first **description** line says whose wallet, and that is
 where the mark goes, under the reserved key `Wallet` in the same map. It is not a chain, so it is not in the built-in table; unset, the
 header simply reads without one.
 
@@ -220,7 +227,7 @@ label exactly as it appears on the card) → the server logos above → the Unic
 is the escape hatch: if an emoji is ever deleted or renamed, its id dangles and Discord prints
 `:name:` as text, so set that label back to a Unicode mark there (`{"Robinhood Chain": "🪶"}`) or
 to the new id, and redeploy. A malformed value — bad JSON, a non-string, anything with a newline — is
-ignored, because a typo in an env var must not stop the daily card from posting.
+ignored, because a typo in an env var must not stop the weekly card from posting.
 
 To get a new id: in any channel type `\:` and pick the emoji from the popup (not by typing its name),
 then send; Discord prints the raw `<:name:id>`. It needs the server permissions the emoji settings
