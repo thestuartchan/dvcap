@@ -52,7 +52,9 @@ const setup = withSnap({ id: 'zzu-1', symbol: 'ZZU', multiplier: 1, fills: [], l
   eq('its own server name', init.result.serverInfo.name, 'dvcap-book');
   ok('and it says the data is private', /private/i.test(init.result.instructions));
   const list = await bookRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { snapshot });
-  eq('four tools: the read, the Desk rules, the IBKR snapshot, a staged plan', list.result.tools.map(t => t.name), ['get_positions', 'put_desk_rules', 'put_ibkr_positions', 'put_plan']);
+  // 10 Dec 2026: the trade journal's five tools joined (lib/journalBook.js; test/tradeJournal.test.mjs).
+  eq('nine tools: the read, the Desk rules, the IBKR snapshot, a staged plan, and the trade journal', list.result.tools.map(t => t.name),
+     ['get_positions', 'put_desk_rules', 'put_ibkr_positions', 'put_plan', 'get_journal', 'put_journal_note', 'put_rule_set', 'put_journal_import', 'put_journal_rebuild']);
   const call = await bookRpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_positions', arguments: {} } }, { snapshot });
   eq('get_positions answers the open book', JSON.parse(call.result.content[0].text).positions.map(p => p.symbol), ['ZZQ', 'ZZS']);
   const bad = await bookRpc({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_positions', arguments: { all: true } } }, { snapshot });
