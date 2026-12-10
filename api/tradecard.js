@@ -31,6 +31,9 @@ import { checkpointPing } from '../lib/checkpointPing.js';
 import { IBKR_POSITIONS_KEY, IBKR_PREV_KEY, snapshotDelta, snapshotContracts, bookContracts } from '../lib/ibkrPositions.js';
 import { PLANS_KEY, matchPlans, planContracts, planDeskPositions } from '../lib/plans.js';
 import { storePlan } from '../lib/planStore.js';
+import { readTradeJournal, putNote as putJournalNote, putRuleSet as putJournalRuleSet, importArtifact as importJournal, backfillFromFlex, closedTodayIds as journalClosedToday, recordRuleHits } from '../lib/journalBook.js';
+import { fetchStatement, flexEnv, isoDate as flexIsoDate } from '../lib/flex.js';
+import { parseTrades as parseFlexTrades } from '../lib/flexTrades.js';
 import { bookRpc, bookView, bookTokenMatches, bookRateBucket, ipHashOf, bookSecretReport, bookRequestShape, BOOK_RATE_PER_MIN, BOOK_LOG_KEY } from '../lib/bookMcp.js';
 import { signalBoardPayload } from '../lib/signalBoardFeed.js';
 import { DESK_RULES_KEY, DESK_CHECKS_KEY, runChecks, newHits, deskAlertCard, checksView, periodEnds, isRatioSymbol, quoteRatio, closedTodayIds } from '../lib/deskRules.js';
@@ -600,7 +603,16 @@ export async function eventCard(req, res, {
 // THE BOOK CONNECTOR (lib/bookMcp.js): POST /api/book/<token>, rewritten here as ?bookmcp=. Its own
 // secret (BOOK_MCP_TOKEN); a wrong or unset token is a 404, before anything is read. Read-only: the
 // same snapshot the Discord card is built from, through bookView's whitelist.
-export async function serveBookMcp(req, res, { env = process.env, snap = snapshot, bookExtras = readBookExtras, putRules = storeDeskRules, putIbkr = storeIbkrPositions, putPlan = storePlan } = {}) {
+// The trade journal's side of the connector (lib/journalBook.js).
+export const bookJournal = {
+  read: (a) => readTradeJournal(a),
+  putNote: (a) => putJournalNote(a),
+  putRuleSet: (a) => putJournalRuleSet(a),
+  importArtifact: (a) => importJournal(a),
+  rebuild: (a) => backfillFromFlex(a, { fetchStatement, parseTrades: parseFlexTrades, flexEnv, isoDate: flexIsoDate }),
+  closedToday: () => journalClosedToday(),
+};
+export async function serveBookMcp(req, res, { env = process.env, snap = snapshot, bookExtras = readBookExtras, putRules = storeDeskRules, putIbkr = storeIbkrPositions, putPlan = storePlan, journal = bookJournal } = {}) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (kvConfigured()) {
     const ip = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim() || String(req.headers?.['x-real-ip'] || '') || 'unknown';
@@ -620,7 +632,7 @@ export async function serveBookMcp(req, res, { env = process.env, snap = snapsho
   const msgs = Array.isArray(body) ? body : [body];
   let more = null;                                   // and one read of the extras
   const extrasOnce = () => (more ??= bookExtras());
-  const out = (await Promise.all(msgs.map(m => bookRpc(m, { snapshot: snapshotOnce, extras: extrasOnce, putRules, putIbkr, putPlan })))).filter(Boolean);
+  const out = (await Promise.all(msgs.map(m => bookRpc(m, { snapshot: snapshotOnce, extras: extrasOnce, putRules, putIbkr, putPlan, journal })))).filter(Boolean);
   if (!out.length) return res.status(202).end();
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   return res.status(200).send(JSON.stringify(Array.isArray(body) ? out : out[0]));
@@ -694,6 +706,9 @@ export async function deskRulesCheck({ origin, now = new Date(), quote = tvDaily
   const prev = await kvGetJson(DESK_CHECKS_KEY).catch(() => null);
   const checks = runChecks(mirror, { quotes, marks, today, ...periodEnds(today, HOLIDAYS?.US?.closed || []), prev, closedToday, now: now.toISOString() });
   await kvSetJson(DESK_CHECKS_KEY, checks);
+  // The trade journal keeps each rule hit or due against its position, so a closed trade shows which
+  // rules fired while it was open (lib/journalBook.js recordRuleHits).
+  await recordRuleHits(checks).catch(() => null);
   const hits = newHits(prev, checks);
   // Step 12: the 16:12 flow pull's rows (lib/routes/flow.js namesOut), today's only. A name is its
   // rule's US ticker, else the first word of the Desk name when that is a ticker.

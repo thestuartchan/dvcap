@@ -68,6 +68,7 @@ import { etfFlowsRoute } from '../lib/etfFlows.js';
 import { uwHistoryRoute } from '../lib/uwHistory.js';
 import { headlinesRoute } from '../lib/weekendHeadlines.js';
 import { journalOrdersFromFlex } from '../lib/dayTradeJournal.js';
+import { buildFromStatement, keepTodayOrders } from '../lib/journalBook.js';
 import { readJournal } from '../lib/journalStore.js';
 import { kvSetNxEx } from '../lib/kv.js';
 import HOLIDAYS from '../data/holidays.json' with { type: 'json' };
@@ -135,6 +136,15 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
     const pr = await recordStatement(got.xml, { period: { from: isoDate(got.statement.fromDate), to: asOf } });
     perfStored = pr.ok ? { days: pr.days, flows: pr.flows, stored: pr.stored } : { why: pr.why };
   } catch { perfStored = { why: 'could not store the NAV history' }; }
+  // ── THE TRADE JOURNAL (lib/journalBook.js) ── every order of the statement is kept, and the round
+  // trips the console never held are rebuilt from them. Counts only in this answer.
+  let journalBuilt = null;
+  if (apply) {
+    try {
+      const jb = await buildFromStatement({ orders: parseTrades(got.xml), positions: got.statement.positions, asOf });
+      journalBuilt = jb.ok ? { fillsAdded: jb.fillsAdded, entries: jb.entries } : { why: jb.why };
+    } catch { journalBuilt = { why: 'could not build the trade journal' }; }
+  }
   // ── SAME-DAY FILLS, TAKEN OVER BY THE STATEMENT ───────────────────────────
   // A fill confirmed from the same-day report (?tc=1) is provisional. Here the statement adopts it
   // by IBKR's order id — clearing the mark, correcting quantity or price to the statement's — so
@@ -185,6 +195,7 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
     listings: rec.listings.map(l => ({ id: l.id, root: l.root, quoteAs: l.quoteAs, current: l.current, explicit: l.explicit })),
   };
   result.perf = perfStored;
+  if (journalBuilt) result.tradeJournal = journalBuilt;
 
   // ── A CARD THAT TURNED OUT TO BE A DAY TRADE (lib/dayTradeCards.js) ──────────
   // Opened on the console, taken flat at IBKR inside 24 hours: the closing orders went to the
@@ -527,6 +538,8 @@ async function keepToday(trades, stored, today, at) {
     for (const r of (Array.isArray(stored?.rows) ? stored.rows : [])) for (const f of (r.fills || [])) if (f.tradeId) known.add(String(f.tradeId));
     const items = todayNet(trades, { known, today, isCash: isCashEquivalent });
     await kvSetJsonEx(TC_TODAY_KEY, { date: today, at, items }, TC_TODAY_TTL_S);
+    // Today's orders themselves, for the trade journal's provisional round trips (private key).
+    await keepTodayOrders(trades, { today, at }).catch(() => null);
     return items.length;
   } catch { return null; }   // a summary that fails must not fail the sync
 }
