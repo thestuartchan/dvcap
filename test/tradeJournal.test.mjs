@@ -194,6 +194,12 @@ const plan = { id: 'pl1', state: 'closed', qty: 10, filled: 10, stagedAt: '2026-
   const card = withDerived({ id: 'XYZQ-card', symbol: 'XYZQ', currency: 'USD', multiplier: 1, side: 'long', fills: [{ side: 'buy', qty: 1, price: 10, date: '2026-12-08', tradeId: 'K1' }, { side: 'sell', qty: 1, price: 11, date: '2026-12-08', tradeId: 'K2' }] });
   const both = assemble({ stored: [{ id: 'fx-K1', source: 'flex', reason: 'opened and closed the same session', tradeIds: ['K1', 'K2'], closeDate: '2026-12-08', date: '2026-12-08', pnlUsd: 1 }], rows: [card] });
   eq('the same trade from the console and the statement is one entry', both.map(e => e.id), ['fx-K1']);
+  // Anchors and the 14-day expiry of an unticked held-back option.
+  const held = [{ id: 'ib-0001de5e.6b07622f.01.01', source: 'artifact', kind: 'day', reason: REVIEW_REASON, closeDate: '2026-11-20', date: '2026-11-19', pnlUsd: 5 }];
+  eq('an entry carries a link-safe anchor', assemble({ stored: held })[0].anchor, 'j-ib-0001de5e-6b07622f-01-01');
+  eq('an unticked held-back option leaves after 14 days', assemble({ stored: held, today: '2026-12-10' }).length, 0);
+  eq('…a ticked one stays', assemble({ stored: held, notes: { [held[0].id]: { copy: true } }, today: '2026-12-10' }).length, 1);
+  eq('instrument filter', filterEntries([{ instrument: 'option spread', closeDate: 'x' }, { instrument: 'stock', closeDate: 'x' }], { instrument: 'option' }).length, 1);
   eq('months between', monthsBetween('2026-11-15', '2027-01-02'), ['2026-11', '2026-12', '2027-01']);
 }
 
@@ -248,7 +254,8 @@ const plan = { id: 'pl1', state: 'closed', qty: 10, filled: 10, stagedAt: '2026-
   ok('the journal tools are listed', ['get_journal', 'put_journal_note', 'put_rule_set', 'put_journal_import', 'put_journal_rebuild'].every(n => BOOK_TOOLS.some(t => t.name === n)));
   eq('get_journal: a bad kind is refused', checkBookArgs('get_journal', { kind: 'scalp' }).error, 'kind: day, swing, hold, hedge or family');
   eq('get_journal: an unknown argument is refused', checkBookArgs('get_journal', { limit: 5 }).error, 'unknown argument: limit');
-  eq('get_journal: defaults', checkBookArgs('get_journal', {}).args, { from: null, to: null, kind: null, scope: 'all', withEntries: true });
+  eq('get_journal: defaults', checkBookArgs('get_journal', {}).args, { from: null, to: null, kind: null, scope: 'all', instrument: null, withEntries: true });
+  eq('get_journal: a bad instrument is refused', checkBookArgs('get_journal', { instrument: 'bond' }).error, 'instrument: option, stock or future');
   eq('import needs the cutover', checkBookArgs('put_journal_import', { weeks: [] }).error, 'weeks (a list) and cutover (YYYY-MM-DD) are required');
   const call = (name, args, journal) => bookRpc({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, { snapshot: async () => [], journal });
   const r = await call('put_journal_note', { id: 'x', lesson: 'ok' }, { putNote: async (a) => ({ ok: true, id: a.id }) });
