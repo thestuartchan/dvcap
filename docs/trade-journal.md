@@ -32,6 +32,7 @@ dvcap is the record of every closed trade (10 Dec 2026). Pages read it through t
   - `rBasis` says which.
 - **Plan:** the console's `planId`, or the plan whose contracts the trade traded (filled > 0, staged by the day after it opened). Carries `filledPct`.
   - IBKR is right: `planMismatch` names any disagreement.
+  - No staged plan: the Position Desk card the console row was tracked under stands in (`planId` `desk:<deskId>`): its first stop and take-profit, and the stop/exit wording as `wrongIf`. Each Desk save is kept by console row (`dvcap:tradejournal:deskplans:v1`, 400 days), so a card's rules outlive its close. A console `planId: null` still means no plan.
 - **Rule hits:** Desk rules hit or due at the 16:20 check while the row was open. Recorded from 10 Dec 2026.
 - **Day context:** for an option day trade, that morning's Signal Board row (plans verdict, QQQ/SPY median R and P(≥1×), cushion).
 - **Stu's fields:** lesson (≤ 200 chars), tags, copy / from / notCopy. Kept apart from the entries, so a rebuild never touches them.
