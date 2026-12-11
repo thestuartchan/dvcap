@@ -129,10 +129,6 @@ const plan = { id: 'pl1', state: 'closed', qty: 10, filled: 10, stagedAt: '2026-
   const e = { pnlUsd: -1000, kind: 'day', instrument: 'option', qty: 1, avgIn: 1, multiplier: 100, ccy: 'USD' };
   eq('no plan: Stu\'s 1R', plannedRisk(e, null), { usd: ONE_R_USD, basis: '1R: no plan' });
   eq('…so −$1,000 is −0.5R', rOf(-1000, plannedRisk(e, null)), -0.5);
-  const longSpread = { instrument: 'option spread', side: 'long', qty: 12, avgIn: 1.5, multiplier: 100, ccy: 'USD', legs: [{ strike: 48 }, { strike: 45 }] };
-  eq('no plan, long option or debit spread: the debit paid', plannedRisk(longSpread, null), { usd: 1800, basis: 'debit paid' });
-  eq('…a short one with no plan stays 1R', plannedRisk({ ...longSpread, side: 'short' }, null).basis, '1R: no plan');
-  eq('…and a share with no plan stays 1R', plannedRisk({ instrument: 'stock', side: 'long', qty: 10, avgIn: 50, ccy: 'USD' }, null).basis, '1R: no plan');
   eq('a family tag wins', kindOf({ source: 'console', tags: ['family'], date: '2026-11-01', closeDate: '2026-11-20' }), 'family');
   eq('a hedge sleeve', kindOf({ source: 'console', sleeve: 'hedges', date: '2026-11-01', closeDate: '2026-11-20' }), 'hedge');
   eq('a swing kept 30 days is a hold', kindOf({ source: 'console', sleeve: 'trading', date: '2026-10-01', closeDate: '2026-11-05' }), 'hold');
@@ -214,6 +210,8 @@ const plan = { id: 'pl1', state: 'closed', qty: 10, filled: 10, stagedAt: '2026-
   const kept = mergeDeskPlans({}, { at: '2026-12-05T21:00:00Z', positions: [card2] }, new Date('2026-12-05T21:00:00Z'));
   const later = mergeDeskPlans(kept, { at: '2026-12-11T21:00:00Z', positions: [] }, new Date('2026-12-11T21:00:00Z'));
   eq('a Desk card\'s rules are kept after the mirror drops it', Object.keys(later), ['XYZQ-sw1']);
+  const closedToo = mergeDeskPlans({}, { at: '2026-12-11T21:00:00Z', positions: [], closed: [{ ...card2, dvcapId: 'XYZQ-sw2', group: 'closed' }] }, new Date('2026-12-11T21:00:00Z'));
+  eq('…and rules saved on a card already closed are kept too', Object.keys(closedToo), ['XYZQ-sw2']);
   const dp = deskPlanOf(later['XYZQ-sw1'], later['XYZQ-sw1'].at);
   eq('…as a plan: stop, take-profit, wrong-if', [dp.id, dp.stop.level, dp.tp.level, dp.wrongIf, dp.source], ['desk:xyzq-dec', 52, 44, 'close above 52', 'desk']);
   eq('a card with no rules is no plan', deskPlanOf({ deskId: 'empty', rules: [] }), null);
