@@ -194,6 +194,14 @@ const plan = { id: 'pl1', state: 'closed', qty: 10, filled: 10, stagedAt: '2026-
   const card = withDerived({ id: 'XYZQ-card', symbol: 'XYZQ', currency: 'USD', multiplier: 1, side: 'long', fills: [{ side: 'buy', qty: 1, price: 10, date: '2026-12-08', tradeId: 'K1' }, { side: 'sell', qty: 1, price: 11, date: '2026-12-08', tradeId: 'K2' }] });
   const both = assemble({ stored: [{ id: 'fx-K1', source: 'flex', reason: 'opened and closed the same session', tradeIds: ['K1', 'K2'], closeDate: '2026-12-08', date: '2026-12-08', pnlUsd: 1 }], rows: [card] });
   eq('the same trade from the console and the statement is one entry', both.map(e => e.id), ['fx-K1']);
+  // Before the cutover the import is the record of same-day trades: a console card for the same
+  // underlying that day is dropped (its fill ids differ from the import's), one for another kept.
+  const imp = [{ id: 'ib-X1', source: 'artifact', kind: 'day', underlying: 'XYZQ', symbol: 'XYZQ 2026-11-25 50C', closeDate: '2026-11-25', date: '2026-11-25', pnlUsd: 3 }];
+  const sameDay = (id, sym, d) => withDerived({ id, symbol: sym, currency: 'USD', multiplier: 1, side: 'long', fills: [{ side: 'buy', qty: 1, price: 10, date: d, tradeId: id + 'a' }, { side: 'sell', qty: 1, price: 11, date: d, tradeId: id + 'b' }] });
+  const pre = assemble({ stored: imp, rows: [sameDay('XYZQ-c1', 'XYZQ', '2026-11-25'), sameDay('ABCQ-c1', 'ABCQ', '2026-11-25')], cutover: '2026-12-01' });
+  eq('a same-day console card the import already holds is dropped; another underlying is kept', pre.map(e => e.id).sort(), ['cr-ABCQ-c1', 'ib-X1']);
+  const post = assemble({ stored: [{ ...imp[0], closeDate: '2026-12-03', date: '2026-12-03' }], rows: [sameDay('XYZQ-c2', 'XYZQ', '2026-12-03')], cutover: '2026-12-01' });
+  eq('…after the cutover the console card stays', post.length, 2);
   // Anchors and the 14-day expiry of an unticked held-back option.
   const held = [{ id: 'ib-0001de5e.6b07622f.01.01', source: 'artifact', kind: 'day', reason: REVIEW_REASON, closeDate: '2026-11-20', date: '2026-11-19', pnlUsd: 5 }];
   eq('an entry carries a link-safe anchor', assemble({ stored: held })[0].anchor, 'j-ib-0001de5e-6b07622f-01-01');
