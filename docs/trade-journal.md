@@ -30,6 +30,7 @@ dvcap is the record of every closed trade (10 Dec 2026). Pages read it through t
   3. a credit spread's width less the credit, or
   4. 1R = $2,000.
   - `rBasis` says which.
+  - A long option or debit spread risks the debit paid even with no plan (Stu, 11 Dec 2026). With no plan, shares, futures and short options take 1R.
 - **Plan:** the console's `planId`, or the plan whose contracts the trade traded (filled > 0, staged by the day after it opened). Carries `filledPct`.
   - IBKR is right: `planMismatch` names any disagreement.
   - No staged plan: the Position Desk card the console row was tracked under stands in (`planId` `desk:<deskId>`): its first stop and take-profit, and the stop/exit wording as `wrongIf`. Each Desk save is kept by console row (`dvcap:tradejournal:deskplans:v1`, 400 days), so a card's rules outlive its close. A console `planId: null` still means no plan.
