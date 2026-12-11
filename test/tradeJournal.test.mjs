@@ -202,6 +202,8 @@ const plan = { id: 'pl1', state: 'closed', qty: 10, filled: 10, stagedAt: '2026-
   eq('a same-day console card the import already holds is dropped; another underlying is kept', pre.map(e => e.id).sort(), ['cr-ABCQ-c1', 'ib-X1']);
   const post = assemble({ stored: [{ ...imp[0], closeDate: '2026-12-03', date: '2026-12-03' }], rows: [sameDay('XYZQ-c2', 'XYZQ', '2026-12-03')], cutover: '2026-12-01' });
   eq('…after the cutover the console card stays', post.length, 2);
+  eq('a same-day split of a card tagged swing stays a swing', kindOf({ source: 'console', date: '2026-10-14', closeDate: '2026-10-14', tags: ['swing', 'split'] }), 'swing');
+  eq('…an untagged same-day card is a day trade', kindOf({ source: 'console', date: '2026-10-14', closeDate: '2026-10-14', tags: [] }), 'day');
   // Anchors and the 14-day expiry of an unticked held-back option.
   const held = [{ id: 'ib-0001de5e.6b07622f.01.01', source: 'artifact', kind: 'day', reason: REVIEW_REASON, closeDate: '2026-11-20', date: '2026-11-19', pnlUsd: 5 }];
   eq('an entry carries a link-safe anchor', assemble({ stored: held })[0].anchor, 'j-ib-0001de5e-6b07622f-01-01');
