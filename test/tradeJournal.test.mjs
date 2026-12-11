@@ -1,9 +1,9 @@
 // test/tradeJournal.test.mjs — dvcap as the trade journal (lib/tradeJournal.js, lib/journalBook.js,
 // the Book connector's journal tools). Fake tickers and made-up trades throughout.
-import { roundTripsFromFlex, dayEntriesOf, entryFromRow, kindOf, planFor, planSummary, plannedRisk, rOf, dayContext, ruleHitsFor,
+import { deskPlanOf, roundTripsFromFlex, dayEntriesOf, entryFromRow, kindOf, planFor, planSummary, plannedRisk, rOf, dayContext, ruleHitsFor,
          ruleSetFor, validateNote, validateRuleSet, stats, riskStats, byRuleSet, byTrader, assemble, filterEntries, monthsBetween,
          entriesFromArtifact, notesFromMarks, ONE_R_USD } from '../lib/tradeJournal.js';
-import { buildFromStatement, importArtifact, readTradeJournal, putNote, putRuleSet, recordRuleHits, keepTodayOrders,
+import { mergeDeskPlans, buildFromStatement, importArtifact, readTradeJournal, putNote, putRuleSet, recordRuleHits, keepTodayOrders,
          ENTRIES_KEY, META_KEY, FILLS_KEY } from '../lib/journalBook.js';
 import { checkBookArgs, bookRpc, BOOK_TOOLS } from '../lib/bookMcp.js';
 import { derivePosition, applyRolls } from '../lib/positions.js';
@@ -204,6 +204,20 @@ const plan = { id: 'pl1', state: 'closed', qty: 10, filled: 10, stagedAt: '2026-
   eq('…after the cutover the console card stays', post.length, 2);
   eq('a same-day split of a card tagged swing stays a swing', kindOf({ source: 'console', date: '2026-10-14', closeDate: '2026-10-14', tags: ['swing', 'split'] }), 'swing');
   eq('…an untagged same-day card is a day trade', kindOf({ source: 'console', date: '2026-10-14', closeDate: '2026-10-14', tags: [] }), 'day');
+  // No staged plan: the Desk card its console row was tracked under stands in, kept past the close.
+  const card2 = { deskId: 'xyzq-dec', dvcapId: 'XYZQ-sw1', name: 'XYZQ put spread', rules: [
+    { id: 'stop', kind: 'stop', level: 52, symbol: 'NASDAQ:XYZQ', text: 'close above 52' }, { id: 'tp', kind: 'tp', level: 44, symbol: 'NASDAQ:XYZQ', text: 'close below 44' }] };
+  const kept = mergeDeskPlans({}, { at: '2026-12-05T21:00:00Z', positions: [card2] }, new Date('2026-12-05T21:00:00Z'));
+  const later = mergeDeskPlans(kept, { at: '2026-12-11T21:00:00Z', positions: [] }, new Date('2026-12-11T21:00:00Z'));
+  eq('a Desk card\'s rules are kept after the mirror drops it', Object.keys(later), ['XYZQ-sw1']);
+  const dp = deskPlanOf(later['XYZQ-sw1'], later['XYZQ-sw1'].at);
+  eq('…as a plan: stop, take-profit, wrong-if', [dp.id, dp.stop.level, dp.tp.level, dp.wrongIf, dp.source], ['desk:xyzq-dec', 52, 44, 'close above 52', 'desk']);
+  eq('a card with no rules is no plan', deskPlanOf({ deskId: 'empty', rules: [] }), null);
+  const spread = { id: 'cr-XYZQ-sw1', rowId: 'XYZQ-sw1', source: 'console', kind: 'swing', instrument: 'option spread', side: 'long', qty: 2, multiplier: 100, avgIn: 1.5, ccy: 'USD', pnlUsd: 150,
+    legs: [{ right: 'P', strike: 50, side: 'long' }, { right: 'P', strike: 46, side: 'short' }], date: '2026-12-04', closeDate: '2026-12-10', tradeIds: [] };
+  const withDesk = assemble({ stored: [spread], deskPlans: { 'XYZQ-sw1': dp } })[0];
+  eq('an entry with no staged plan takes its Desk card\'s', [withDesk.plan?.planId, withDesk.plan?.deskId, withDesk.rBasis, withDesk.r], ['desk:xyzq-dec', 'xyzq-dec', 'debit paid', 0.5]);
+  eq('…a console "no plan" correction still wins', assemble({ stored: [{ ...spread, planId: null }], deskPlans: { 'XYZQ-sw1': dp } })[0].plan, null);
   // Anchors and the 14-day expiry of an unticked held-back option.
   const held = [{ id: 'ib-0001de5e.6b07622f.01.01', source: 'artifact', kind: 'day', reason: REVIEW_REASON, closeDate: '2026-11-20', date: '2026-11-19', pnlUsd: 5 }];
   eq('an entry carries a link-safe anchor', assemble({ stored: held })[0].anchor, 'j-ib-0001de5e-6b07622f-01-01');

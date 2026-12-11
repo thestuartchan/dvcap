@@ -31,7 +31,7 @@ import { checkpointPing } from '../lib/checkpointPing.js';
 import { IBKR_POSITIONS_KEY, IBKR_PREV_KEY, snapshotDelta, snapshotContracts, bookContracts } from '../lib/ibkrPositions.js';
 import { PLANS_KEY, matchPlans, planContracts, planDeskPositions } from '../lib/plans.js';
 import { storePlan } from '../lib/planStore.js';
-import { readTradeJournal, putNote as putJournalNote, putRuleSet as putJournalRuleSet, importArtifact as importJournal, backfillFromFlex, closedTodayIds as journalClosedToday, recordRuleHits } from '../lib/journalBook.js';
+import { readTradeJournal, putNote as putJournalNote, putRuleSet as putJournalRuleSet, importArtifact as importJournal, backfillFromFlex, closedTodayIds as journalClosedToday, recordRuleHits, rememberDeskPlans } from '../lib/journalBook.js';
 import { fetchStatement, flexEnv, isoDate as flexIsoDate } from '../lib/flex.js';
 import { parseTrades as parseFlexTrades } from '../lib/flexTrades.js';
 import { bookRpc, bookView, bookTokenMatches, bookRateBucket, ipHashOf, bookSecretReport, bookRequestShape, BOOK_RATE_PER_MIN, BOOK_LOG_KEY } from '../lib/bookMcp.js';
@@ -663,7 +663,10 @@ async function storeIbkrPositions(snapshot) {
 }
 async function storeDeskRules(mirror) {
   if (!kvConfigured()) return { ok: false };
-  return { ok: !!(await kvSetJson(DESK_RULES_KEY, mirror)) };
+  const ok = !!(await kvSetJson(DESK_RULES_KEY, mirror));
+  // The journal keeps each card's last rules past its close (lib/journalBook.js).
+  if (ok) await rememberDeskPlans(mirror).catch(() => null);
+  return { ok };
 }
 
 // ?deskrules=1 — the Desk's rules judged on the US close (lib/deskRules.js), 16:20 New York from the
