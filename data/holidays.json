@@ -273,8 +273,9 @@
   },
   "_uae": {
     "source": "DFM circulars (annual calendar, holiday, closure and resumption circulars); UAE public calendar for years DFM has not published",
-    "checkedAt": "2026-12-10T20:06:56.527Z",
+    "checkedAt": "2026-12-11T08:11:31.615Z",
     "basis": {
+      "2026": "dfm-annual",
       "2027": "feed"
     },
     "openClosure": null,
@@ -299,6 +300,7 @@
     "names": {
       "2025-12-01": "United Arab Emirates 54th National Day Holiday · DFM 11/2025",
       "2025-12-02": "United Arab Emirates 54th National Day Holiday · DFM 11/2025",
+      "2026-01-01": "NEW YEAR'S DAY · DFM 12/2025",
       "2026-03-02": "Market Closure · DFM 03/2026",
       "2026-03-03": "Market Closure · DFM 03/2026",
       "2026-03-19": "Eid Al Fitr 2026 · DFM 06/2026",
