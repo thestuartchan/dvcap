@@ -337,7 +337,10 @@ const hoursAgo = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
   // the same quantity is worse than either alone — the reader has to work out whether the two
   // colours mean two different things. Every place the SIGN OF GAMMA is drawn now uses the pair.
   const gammaSignSites = src.match(/>= 0 \? C\.green : C\.(red|purple)/g) || [];
-  ok('every sign-of-gamma site exists', gammaSignSites.length >= 4);
+  // The strike ladder moved to src/SplitLadder.jsx (12 Dec 2026): calls green, puts and negative net purple.
+  const split = readFileSync(new URL('../src/SplitLadder.jsx', import.meta.url), 'utf8');
+  ok('every sign-of-gamma site exists', gammaSignSites.length >= 3 && /r\.net > 0 \? C\.green : C\.purple/.test(split));
+  ok('and the split ladder draws puts in purple, never red', /background: C\.purple/.test(split) && !/C\.red/.test(split));
   ok('and none of them is still red', gammaSignSites.every(m => m.endsWith('C.purple')));
   ok('the amplify headline is purple too — it is the same claim in words', /"amplify" \? C\.purple/.test(src));
   ok('and the trapdoor stat matches its column', /label="Trapdoor"[^]*?color=\{C\.purple\}/.test(src));

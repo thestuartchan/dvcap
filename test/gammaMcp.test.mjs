@@ -122,5 +122,19 @@ eq('a trailing newline or space on the stored value still matches', [tokenMatche
   eq('an unknown tool', (await handleRpc({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'get_positions' } }, { callTool })).error.code, -32602);
 }
 
+// ── The split by side (12 Dec 2026) ──
+{
+  const S = 700, day = '2026-12-14';
+  const cell = (expiry, strike, net, call) => ({ expiry, strike, netGexUsd: net * 1e6, callGexUsd: call * 1e6 });
+  const b = { row: { spot: S, date: day }, grid: { expiries: [{ expiry: '2026-12-14' }, { expiry: '2026-12-18' }],
+    cells: [cell('2026-12-14', 700, -100, 500), cell('2026-12-18', 700, 40, 200), cell('2026-12-14', 705, 30, 30)] } };
+  const L = dashboardFor('SPY', b, { mode: 'settled', asOf: '2026-12-11T21:00:00Z', today: day }).ladder;
+  const r700 = L.find(r => r.strike === 700);
+  eq('all expiries: calls, puts as a size, call − put = net', [r700.call_mn, r700.put_mn, r700.gamma_mn], [700, 760, -60]);
+  eq('the nearest expiry alone', [r700.front_expiry, r700.front_call_mn, r700.front_put_mn, r700.front_net_mn], ['2026-12-14', 500, 600, -100]);
+  const old = { ...b, grid: { ...b.grid, cells: b.grid.cells.map(({ callGexUsd: _call, ...c }) => c) } };
+  const L2 = dashboardFor('SPY', old, { mode: 'settled', asOf: '2026-12-11T21:00:00Z', today: day }).ladder;
+  eq('a board stored before the split: no split fields, nothing guessed', ['call_mn', 'front_call_mn'].some(k => k in L2[0]), false);
+}
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);
