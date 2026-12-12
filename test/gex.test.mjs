@@ -397,5 +397,19 @@ const PE = (k, oi, e, T, iv = 0.22) => ({ type: 'put', strike: k, oi, iv, T, exp
   eq('not monthly: a weekly Friday, or a non-date', [isMonthlyOpex('2026-10-23'), isMonthlyOpex('other')], [false, false]);
   eq('the share bar for keeping a mid-week expiry', WEEK_KEEP_SHARE, 10);
 }
+// ── The split ladder (12 Dec 2026): each cell carries its calls; puts = calls − net ──
+{
+  const g = gammaGrid([CE(710, 1000, '2026-09-11', 0.03), PE(710, 800, '2026-09-11', 0.03), PE(700, 500, '2026-09-11', 0.03)], { S: 707 });
+  const c710 = g.cells.find(c => c.strike === 710), c700 = g.cells.find(c => c.strike === 700);
+  ok('a strike with calls and puts: calls positive, the put side above the net', c710.callGexUsd > 0 && c710.callGexUsd - c710.netGexUsd > 0);
+  eq('a puts-only strike: no calls, net is all puts', [c700.callGexUsd, c700.netGexUsd < 0], [0, true]);
+  const days = ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-16', '2026-10-19', '2026-10-23', '2026-10-30', '2026-11-20', '2026-12-18', '2027-03-19', '2027-12-17'];
+  const cells = days.map((e, i) => ({ expiry: e, strike: 7800, netGexUsd: 100 + i, callGexUsd: 150 + i }));
+  const rows = days.map(e => ({ expiry: e, netGexUsd: 1 }));
+  const f = foldGrid({ expiries: rows, cells }, { today: '2026-10-12', keepDays: 35, keepMin: 8 });
+  eq('the folded column sums the calls too', f.cells.at(-1).callGexUsd, (150 + 9) + (150 + 10));
+  const old = foldGrid({ expiries: rows, cells: cells.map(({ callGexUsd: _call, ...c }) => c) }, { today: '2026-10-12', keepDays: 35, keepMin: 8 });
+  eq('a grid stored before the split folds without inventing calls', 'callGexUsd' in old.cells.at(-1), false);
+}
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);

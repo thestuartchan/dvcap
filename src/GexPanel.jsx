@@ -8,9 +8,10 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
-  ReferenceLine, ReferenceArea, ResponsiveContainer, Cell,
+  ReferenceLine, ResponsiveContainer, Cell,
 } from "recharts";
 import { SpMapCard } from "./SpMapCard.jsx";
+import { SplitLadder } from "./SplitLadder.jsx";
 import { C, tint } from "./theme.js";
 import { Card, SLabel, StaleChip } from "./ui.jsx";
 import { WallRollCard } from "./WallRollCard.jsx";
@@ -440,9 +441,6 @@ export function GexPanel({ request = null, onRequestDone = null }) {
     () => gexRead({ row: latest, byStrike: strikeSource || [], grid, live: !!live, kind: data?.custom ? data.kind : null, levels: lv }),
     [latest, strikeSource, grid, live, data, lv]);
 
-  const strikeRows = useMemo(() => (strikeSource || []).map(r => ({
-    strike: r.strike, net: r.netGexUsd, call: r.callGexUsd, put: r.putGexUsd == null ? null : -r.putGexUsd,
-  })), [strikeSource]);
 
   // The shaping — which strikes are worth pixels and how the colour scale is capped — is in
   // lib/gex.js, where it is tested. The panel only draws what comes back.
@@ -1014,39 +1012,17 @@ export function GexPanel({ request = null, onRequestDone = null }) {
         const ladderCard = (
         <Card>
           <div style={{ display: "flex", alignItems: "baseline", gap: 9, flexWrap: "wrap" }}>
-            <SLabel>Net gamma by strike</SLabel>
+            <SLabel>Gamma by strike · puts and calls</SLabel>
             <span style={{ fontSize: 11.5, color: C.muted }}>dollars per 1% move · {latest.date}</span>
           </div>
-          {!strikeRows.length ? (
-            <div style={{ fontSize: 12, color: C.muted, marginTop: 8 }}>No raw chain stored for this date — it prunes after 30 days.</div>
-          ) : (
-            <div style={{ height: Math.max(260, strikeRows.length * 15), marginTop: 8 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={strikeRows} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 8 }}>
-                  <CartesianGrid strokeDasharray="2 3" stroke={C.bdr} />
-                  <XAxis type="number" tick={{ fontSize: 10, fill: C.lbl }} tickFormatter={fmtUsd} />
-                  <YAxis type="category" dataKey="strike" tick={{ fontSize: 9.5, fill: C.lbl }} width={46} reversed />
-                  <Tooltip formatter={(v) => fmtUsd(v)} labelFormatter={(l) => `Strike ${l}`}
-                    contentStyle={{ fontSize: 11.5, borderRadius: 8, border: "1px solid " + C.bdr }} />
-                  {/* The flip drawn as a BAND, not a line — its width is the measured sensitivity to
-                      the dealer put assumption. A line would claim precision the data cannot carry. */}
-                  {latest.flipZoneLo != null && latest.flipZoneHi != null && (
-                    <ReferenceArea y1={latest.flipZoneLo} y2={latest.flipZoneHi} fill={C.amber} fillOpacity={0.12} />
-                  )}
-                  {latest.flipLevel != null && <ReferenceLine y={latest.flipLevel} stroke={C.amber} strokeDasharray="4 3"
-                    label={{ value: `flip ${fmtNum(latest.flipLevel)}`, fontSize: 10, fill: C.amber, position: "insideTopRight" }} />}
-                  {latest.spot != null && <ReferenceLine y={latest.spot} stroke={C.blue} strokeWidth={1.5}
-                    label={{ value: `spot ${fmtNum(latest.spot)}`, fontSize: 10, fill: C.blue, position: "insideBottomRight" }} />}
-                  <Bar dataKey="net" name="Net GEX" isAnimationActive={false}>
-                    {strikeRows.map((r, i) => <Cell key={i} fill={(r.net ?? 0) >= 0 ? C.green : C.purple} />)}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+          {/* THE SPLIT (12 Dec 2026): puts left, calls right, the net marked on them. A strike whose
+              calls and puts offset nets to little but is often the most crowded on the board. */}
+          <SplitLadder byStrike={strikeSource} grid={grid} spot={latest.spot} flip={latest.flipLevel}
+            flipLo={latest.flipZoneLo} flipHi={latest.flipZoneHi} today={latest.date} date={latest.date} />
         </Card>
         );
-        return symbol === "SPY" && !custom ? <SpMapCard fallback={ladderCard} refreshKey={live?.row?.asOf || 0} /> : ladderCard;
+        // The S&P map compares the SPY and SPX books; the split ladder below it reads SPY's own sides.
+        return symbol === "SPY" && !custom ? <><SpMapCard fallback={null} refreshKey={live?.row?.asOf || 0} />{ladderCard}</> : ladderCard;
       })()}
 
       {/* 3 — the history, which is the reason any of this is stored. A custom name has none and
