@@ -153,7 +153,7 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
   // the same Open Positions check as everything the batch changes. A provisional fill the statement
   // does not contain is flagged, never deleted.
   const statementUnits = orderUnits(parseTrades(got.xml));
-  const adoption = adoptProvisional(rows, statementUnits, { asOf });
+  const adoption = adoptProvisional(rows, statementUnits, { asOf, from: isoDate(got.statement.fromDate) });
   const adoptedDerived = adoption.changed
     ? adoption.rows.map(r => ({ ...r, derived: derivePosition(r.fills || [], { multiplier: r.multiplier, side: r.side }) }))
     : withDerived;
@@ -434,7 +434,9 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
                                             : o.kind === 'option-not-in-console' ? `${o.contract}: held at IBKR, not in the console`
                                             : `${o.contract}: in the console, not at IBKR`, root: o.root, id: o.ids?.[0] || null })),
       ...((tradePlan?.report) || []).map(r => ({ what: r.kind.replace(/-/g, ' '), root: r.root })),
-      ...adoption.missing.map(m => ({ what: `same-day fill of ${m.date} is not in this statement — kept, provisional; check it against IBKR`, root: m.symbol, id: m.rowId })),
+      ...adoption.missing.map(m => ({ what: m.before
+        ? `same-day fill of ${m.date} is older than this statement (it starts ${m.before}), so it cannot be checked here — kept, provisional; check it against IBKR`
+        : `same-day fill of ${m.date} is not in this statement — kept, provisional; check it against IBKR`, root: m.symbol, id: m.rowId })),
       ...adoption.ambiguous.map(m => ({ what: `same-day fill of ${m.date} matches more than one statement order — kept, provisional`, root: m.symbol, id: m.rowId })),
     ].slice(0, 12),
     summary: [tradePlan ? summariseTrades(tradePlan) : '', summariseActionable(rec)].filter(Boolean).join(' · ') || 'everything reconciles',

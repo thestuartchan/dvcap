@@ -136,6 +136,19 @@ const stmtOrders = (sofiPx = '20.01') => '<FlexStatement toDate="20261012">' +
   const fb = adoptProvisional(rows, orderUnits(parseTrades(otherIds)), { asOf: '2026-10-12' });
   eq('if the two reports ever disagree on the order id, one same contract/side/qty/date order is adopted, named as such', [fb.adopted.map(a => a.how.startsWith('contract')), fb.rows[0].fills[0].tradeId],
     [[true, true], '555001']);
+
+  // A roll assembled from four orders, stored before the fix with its joined id cut to 24 characters:
+  // the note keeps the whole id, and the statement adopts it from there.
+  const roll = '<FlexStatement fromDate="20261012" toDate="20261012">' + ['910000001', '910000002', '910000003', '910000004'].map((id, k) =>
+    `<Order ibOrderID="${id}" conid="95${k}" symbol="ZZZ x${k}" underlyingSymbol="ZZZ" assetCategory="OPT" currency="USD" multiplier="100" strike="${50 + k}" expiry="20261120" putCall="C" buySell="${k % 2 ? 'SELL' : 'BUY'}" quantity="${k % 2 ? -1 : 1}" tradePrice="1.00" ibCommission="-1" tradeDate="20261012" />`).join('') + '</FlexStatement>';
+  const full = '910000001+910000002+910000003+910000004';
+  const rollRow = { id: 'ZZZ-jroll', symbol: 'ZZZ', underlying: 'ZZZ', instrument: 'option', multiplier: 100, side: 'long',
+    legs: [0, 1, 2, 3].map(k => ({ right: 'C', strike: 50 + k, expiry: '2026-11-20', side: k % 2 ? 'short' : 'long', ratio: 1 })),
+    fills: [{ id: 'jr1', side: 'buy', qty: 1, price: 0.5, date: '2026-10-12', note: `IBKR order ${full}, commission included`, tradeId: full.slice(0, 24), provisional: { since: '2026-10-12' } }] };
+  const ra = adoptProvisional([rollRow], orderUnits(parseTrades(roll)), { asOf: '2026-10-12', from: '2026-10-12' });
+  eq('a roll whose stored id was cut short is adopted from the id its note keeps', [ra.adopted.length, ra.missing.length, !!ra.rows[0].fills[0].provisional], [1, 0, false]);
+  const early = adoptProvisional([{ ...rollRow, fills: [{ ...rollRow.fills[0], date: '2026-10-05' }] }], [], { asOf: '2026-10-12', from: '2026-10-09' });
+  eq('a fill dated before the statement\'s period is named as out of its range, not as missing from it', early.missing.map(m => m.before), ['2026-10-09']);
 }
 {
   // A same-day draft still waiting when the statement arrives takes the statement's numbers.
