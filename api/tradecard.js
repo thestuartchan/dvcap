@@ -17,7 +17,7 @@ import { performanceSummary } from '../lib/performanceStore.js';
 import { holdingsNews } from '../lib/uaeAnnouncements.js';
 import { normalizeRows } from '../lib/rowRepairs.js';
 import { entrylessCards } from '../lib/optionLedger.js';
-import { kvGetJson, kvSetJson, kvConfigured, kvSetNxEx, kvDel, kvIncrEx, CONSOLE_KEY, OPTION_MARKS_KEY, FLEX_NOTE_KEY, WALLET_SNAPSHOT_KEY, WALLET_PROVENANCE_KEY, WALLET_PENDING_KEY } from '../lib/kv.js';
+import { kvGetJson, kvSetJson, kvSetJsonEx, kvConfigured, kvSetNxEx, kvDel, kvIncrEx, CONSOLE_KEY, OPTION_MARKS_KEY, FLEX_NOTE_KEY, WALLET_SNAPSHOT_KEY, WALLET_PROVENANCE_KEY, WALLET_PENDING_KEY } from '../lib/kv.js';
 import { contractsByRoot, markOf } from '../lib/instruments.js';
 import { fetchCboeGreeks } from '../lib/cboe.js';
 import { derivePosition, positionPnl, levelHits, levelHit, distancePct, applyRolls } from '../lib/positions.js';
@@ -25,7 +25,7 @@ import { sendAlert, ruleList, logView, channelView, webhookFor, ALERT_LOG_KEY, S
 import { buildCard, buildClosedCard, buildAlert, diffRows, showsOnCard, isStaleEvent, isOptionTrade } from '../lib/tradecard.js';
 import { upsertCard, post, remove, send, webhookFromEnv, walletWebhookFromEnv, ideasWebhookFromEnv, eventsWebhookFromEnv, daytradeWebhookFromEnv, postWithFiles, editWithFiles, webhookInfo, mentionFromEnv, ideasMentionFromEnv, alertTtlMin, CARD_KEY, IDEAS_CARD_KEY, privateWebhookFromEnv, disclosuresWebhookFromEnv } from '../lib/discord.js';
 import { parseUpsert, eventPayload, cardHash, roleFromEnv, EVENTS_CARD_KEY, jumpLink, noticePayload } from '../lib/eventcard.js';
-import { authorised as gate, refusalReason, hasIdeasToken, hasCronSecret, refuse } from '../lib/apiauth.js';
+import { authorised as gate, refusalReason, hasIdeasToken, hasCronSecret, refuse, IDEAS_TOKEN_HEADER } from '../lib/apiauth.js';
 import { reconcileIdeas, parseAlerts, alertPayload } from '../lib/ideacard.js';
 import { checkpointPing } from '../lib/checkpointPing.js';
 import { IBKR_POSITIONS_KEY, IBKR_PREV_KEY, snapshotDelta, snapshotContracts, bookContracts } from '../lib/ibkrPositions.js';
@@ -42,6 +42,7 @@ import { TC_TODAY_KEY } from '../lib/sameDayFills.js';
 import { tvDaily } from '../lib/tradingview.js';
 import { tvFutureSymbol } from '../lib/futuresQuote.js';
 import { statementMark } from '../lib/listings.js';
+import { buildInboxPing, inboxPingPayload, inboxPingRateKey, INBOX_PING_LAST_KEY, INBOX_PING_DEDUPE_S, INBOX_PING_RATE_PER_HOUR } from '../lib/inboxPing.js';
 import { runCongress, runInsiderScan, runInsiderRoundup, watchSet, ideaTickers, IDEAS_TICKERS_KEY, DISCLOSURES_EXTRA_KEY } from '../lib/disclosures.js';
 import { runSenate, runOge, runOgeAnnual } from '../lib/officials.js';
 import { secUserAgent } from '../lib/secDes.js';
@@ -517,6 +518,36 @@ export async function ideasCard(req, res, { webhook = ideasWebhookFromEnv(), kv 
   }
 }
 
+// ── THE RELAY INBOX "NEEDS YOU" LINE, IN THE PRIVATE CHANNEL ─────────────────
+// POST /api/inbox-ping (vercel.json rewrites it to ?card=inbox here — still 12 of 12 functions).
+// The inbox sweeper (a Claude scheduled task) calls it after its phone push, with the ideas token
+// it already holds. Body { count, items: [{ title, status }], at }; the server writes the message
+// (lib/inboxPing.js), refuses position-like titles, and skips a repeat of the same set within 6 h.
+// PRIVATE webhook only. Never echoes the token or the webhook. See docs/inbox-ping.md.
+export async function inboxPing(req, res, {
+  webhook = privateWebhookFromEnv(),
+  kv = { get: kvGetJson, setEx: kvSetJsonEx, incr: kvIncrEx, configured: kvConfigured },
+  poster = post, now = () => new Date(),
+} = {}) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (!hasIdeasToken(req)) return refuse(res, 'not authorised for the inbox ping');
+  if (req.method !== 'POST') return res.status(405).json({ ok: false, reason: 'POST only' });
+  if (!kv.configured()) return res.status(200).json({ ok: false, reason: 'no store — Redis is not configured' });
+  const n = await kv.incr(inboxPingRateKey(req.headers?.[IDEAS_TOKEN_HEADER], now()), 3600).catch(() => null);
+  if (n != null && n > INBOX_PING_RATE_PER_HOUR) return res.status(429).json({ ok: false, reason: `at most ${INBOX_PING_RATE_PER_HOUR} calls an hour` });
+  let body = req.body;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { return res.status(422).json({ ok: false, reason: 'the body is not JSON' }); } }
+  const built = buildInboxPing(body);
+  if (!built.ok) return res.status(422).json({ ok: false, reason: built.reason });
+  if (!webhook) return res.status(200).json({ ok: false, reason: 'no private webhook' });
+  const last = await kv.get(INBOX_PING_LAST_KEY).catch(() => null);
+  if (last && last.key === built.key) return res.status(200).json({ ok: true, skipped: 'duplicate' });
+  const id = await poster(webhook, inboxPingPayload(built.message)).catch(() => null);
+  if (!id) return res.status(200).json({ ok: false, reason: 'Discord did not accept the post' });
+  await kv.setEx(INBOX_PING_LAST_KEY, { key: built.key, at: now().toISOString() }, INBOX_PING_DEDUPE_S).catch(() => null);
+  return res.status(200).json({ ok: true, posted: true });
+}
+
 // ── MACRO EVENT CARDS, IN A FOURTH CHANNEL ───────────────────────────────────
 // POST /api/event-card (vercel.json rewrites it to ?card=event here — still 12 of 12 functions).
 // Same door as the ideas cards (x-ideas-token): the caller is the same Claude session that keeps
@@ -824,6 +855,7 @@ export default async function handler(req, res) {
   }
   if (String(req.query?.card || '') === 'ideas') return ideasCard(req, res);
   if (String(req.query?.card || '') === 'event') return eventCard(req, res);
+  if (String(req.query?.card || '') === 'inbox') return inboxPing(req, res);
   if (req.method !== 'GET' && req.method !== 'POST') { res.status(405).json({ error: 'method not allowed' }); return; }
   // The checkpoint card also opens to Vercel's scheduler (CRON_SECRET, lib/apiauth.js), and only this card.
   const cronCheckpoint = String(req.query?.card || '') === 'checkpoint' && hasCronSecret(req);
