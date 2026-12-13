@@ -38,6 +38,8 @@ const setup = withSnap({ id: 'zzu-1', symbol: 'ZZU', multiplier: 1, fills: [], l
      [2, 'short', '2026-12-11', ['stop:position', 'target:underlying'], '2026-10-01']);
   const sh = positionView(shares);
   eq('shares: quoted mark, the underlying is its own price', [sh.instrument, sh.structure, sh.qty, sh.avgCost, sh.markSource, sh.underlying, sh.unrealized], ['stock', null, 20, 21, 'quote', 25, 80]);
+  const shc = positionView({ ...shares, markSource: 'close', markAsOf: '2026-11-04' });
+  eq('shares priced at IBKR\'s statement close say close, with its date', [shc.markSource, shc.markAsOf, shc.mark], ['close', '2026-11-04', 25]);
 }
 {
   const b = bookView([shares, closed, setup, spread], { asOf: '2026-11-05T16:00:00Z' });

@@ -17,7 +17,7 @@ import { performanceSummary } from '../lib/performanceStore.js';
 import { holdingsNews } from '../lib/uaeAnnouncements.js';
 import { normalizeRows } from '../lib/rowRepairs.js';
 import { entrylessCards } from '../lib/optionLedger.js';
-import { kvGetJson, kvSetJson, kvConfigured, kvSetNxEx, kvDel, kvIncrEx, CONSOLE_KEY, OPTION_MARKS_KEY, WALLET_SNAPSHOT_KEY, WALLET_PROVENANCE_KEY, WALLET_PENDING_KEY } from '../lib/kv.js';
+import { kvGetJson, kvSetJson, kvConfigured, kvSetNxEx, kvDel, kvIncrEx, CONSOLE_KEY, OPTION_MARKS_KEY, FLEX_NOTE_KEY, WALLET_SNAPSHOT_KEY, WALLET_PROVENANCE_KEY, WALLET_PENDING_KEY } from '../lib/kv.js';
 import { contractsByRoot, markOf } from '../lib/instruments.js';
 import { fetchCboeGreeks } from '../lib/cboe.js';
 import { derivePosition, positionPnl, levelHits, levelHit, distancePct, applyRolls } from '../lib/positions.js';
@@ -41,6 +41,7 @@ import { UW_NAMES_KEY, usTickerOf, flowLineShort } from '../lib/uw.js';
 import { TC_TODAY_KEY } from '../lib/sameDayFills.js';
 import { tvDaily } from '../lib/tradingview.js';
 import { tvFutureSymbol } from '../lib/futuresQuote.js';
+import { statementMark } from '../lib/listings.js';
 import { runCongress, runInsiderScan, runInsiderRoundup, watchSet, ideaTickers, IDEAS_TICKERS_KEY, DISCLOSURES_EXTRA_KEY } from '../lib/disclosures.js';
 import { runSenate, runOge, runOgeAnnual } from '../lib/officials.js';
 import { secUserAgent } from '../lib/secDes.js';
@@ -93,10 +94,13 @@ export async function snapshot(origin) {
   // greeks use), one request per root; what CBOE does not list — an option on a future — from
   // IBKR's own close mark, kept by the daily statement sync. Neither: no mark, and the line says so.
   const optRows = live.filter(isOptionTrade);
-  const [prices, cboe, close] = await Promise.all([
+  const [prices, cboe, close, flexNote] = await Promise.all([
     quotesFor([...new Set(live.map(quoteSym).filter(Boolean))], origin),
     optionGreeks(optRows),
     optRows.length ? kvGetJson(OPTION_MARKS_KEY).catch(() => null) : null,
+    // IBKR's close for a share the quote feed does not price — the Abu Dhabi (ADX) listings, which
+    // Yahoo does not carry. The console already values them this way (lib/listings.js statementMark).
+    kvGetJson(FLEX_NOTE_KEY).catch(() => null),
   ]);
   // applyRolls BEFORE the P&L: a rolled contract's entry is back-adjusted through the legs behind
   // it, so a percentage computed first would be the contract's rather than the trade's.
@@ -104,10 +108,13 @@ export async function snapshot(origin) {
     .map(r => {
       const quoted = prices?.[quoteSym(r)]?.price ?? null;
       if (!isOptionTrade(r) || r.derived.status === 'closed') {
-        const hits = levelHits([r], () => quoted)
+        // No quote: the last statement's close, dated, so it is never read as live.
+        const sm = quoted == null && r.derived.status !== 'closed' ? statementMark(r, flexNote, { derivative: isOptionTrade(r) }) : null;
+        const px = quoted ?? sm?.price ?? null;
+        const hits = levelHits([r], () => px)
           .map(h => `${h.level.kind} ${h.level.at}${h.level.to ? `–${h.level.to}` : ''} reached`);
-        return { ...r, price: quoted, pnl: positionPnl(r.derived, quoted), levelHits: hits,
-                 levelStates: r.derived.status === 'closed' ? [] : levelStatesOf(r, () => quoted) };
+        return { ...r, price: px, ...(sm ? { markSource: 'close', markAsOf: sm.asOf } : {}), pnl: positionPnl(r.derived, px), levelHits: hits,
+                 levelStates: r.derived.status === 'closed' ? [] : levelStatesOf(r, () => px) };
       }
       // A typed mark or the last fill is NOT a price for the card — a spread marked at its own
       // entry is a P&L of zero that reads as flat. Live or IBKR's close, or nothing.
