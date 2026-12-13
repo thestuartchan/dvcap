@@ -1,6 +1,6 @@
 {
  "_README": "Supplier, customer and competitor links read from each company's own latest annual report on EDGAR, plus its latest 10-Q when filed after it (scripts/supplychain-build.mjs; method in docs/supply-chain.md). Each link quotes the sentence and names the filing it came from. relation = what the counterparty is to the filer. named=false is an anonymised customer as the filing states it.",
- "_generated": "2026-12-06T13:57:09.630Z",
+ "_generated": "2026-12-13T19:30:57.247Z",
  "companies": {
   "AAPL": {
    "cik": 320193,
@@ -61,18 +61,12 @@
   "AMAT": {
    "cik": 6951,
    "name": "APPLIED MATERIALS INC /DE",
-   "asOf": "2026-08-20",
+   "asOf": "2026-12-11",
    "filing": {
     "form": "10-K",
-    "accession": "0001628280-25-056742",
-    "url": "https://www.sec.gov/Archives/edgar/data/6951/000162828025056742/amat-20251026.htm",
-    "date": "2025-12-12"
-   },
-   "quarter": {
-    "form": "10-Q",
-    "accession": "0001628280-26-058235",
-    "url": "https://www.sec.gov/Archives/edgar/data/6951/000162828026058235/amat-20260726.htm",
-    "date": "2026-08-20"
+    "accession": "0001628280-26-078645",
+    "url": "https://www.sec.gov/Archives/edgar/data/6951/000162828026078645/amat-20261025.htm",
+    "date": "2026-12-11"
    },
    "links": [
     {
@@ -81,13 +75,13 @@
      "relation": "customer",
      "named": false,
      "share": 20,
-     "quote": "Two customers accounted for approximately 20 % and 14 %, respectively, of our revenue for the nine months ended July 26, 2026.",
-     "mentions": 1,
+     "quote": "During fiscal 2026, three customers accounted for approximately 20%, 15% and 11%, respectively, of our revenue.",
+     "mentions": 2,
      "filing": {
-      "form": "10-Q",
-      "accession": "0001628280-26-058235",
-      "url": "https://www.sec.gov/Archives/edgar/data/6951/000162828026058235/amat-20260726.htm",
-      "date": "2026-08-20"
+      "form": "10-K",
+      "accession": "0001628280-26-078645",
+      "url": "https://www.sec.gov/Archives/edgar/data/6951/000162828026078645/amat-20261025.htm",
+      "date": "2026-12-11"
      }
     },
     {
@@ -95,14 +89,29 @@
      "label": "Another customer",
      "relation": "customer",
      "named": false,
-     "share": 14,
-     "quote": "Two customers accounted for approximately 20 % and 14 %, respectively, of our revenue for the nine months ended July 26, 2026.",
-     "mentions": 1,
+     "share": 15,
+     "quote": "During fiscal 2026, three customers accounted for approximately 20%, 15% and 11%, respectively, of our revenue.",
+     "mentions": 2,
      "filing": {
-      "form": "10-Q",
-      "accession": "0001628280-26-058235",
-      "url": "https://www.sec.gov/Archives/edgar/data/6951/000162828026058235/amat-20260726.htm",
-      "date": "2026-08-20"
+      "form": "10-K",
+      "accession": "0001628280-26-078645",
+      "url": "https://www.sec.gov/Archives/edgar/data/6951/000162828026078645/amat-20261025.htm",
+      "date": "2026-12-11"
+     }
+    },
+    {
+     "counterparty": null,
+     "label": "A third customer",
+     "relation": "customer",
+     "named": false,
+     "share": 11,
+     "quote": "During fiscal 2026, three customers accounted for approximately 20%, 15% and 11%, respectively, of our revenue.",
+     "mentions": 2,
+     "filing": {
+      "form": "10-K",
+      "accession": "0001628280-26-078645",
+      "url": "https://www.sec.gov/Archives/edgar/data/6951/000162828026078645/amat-20261025.htm",
+      "date": "2026-12-11"
      }
     }
    ]
@@ -808,7 +817,7 @@
   "DELL": {
    "cik": 1571996,
    "name": "Dell Technologies Inc.",
-   "asOf": "2026-09-08",
+   "asOf": "2026-12-08",
    "filing": {
     "form": "10-K",
     "accession": "0001571996-26-000008",
@@ -817,9 +826,9 @@
    },
    "quarter": {
     "form": "10-Q",
-    "accession": "0001571996-26-000046",
-    "url": "https://www.sec.gov/Archives/edgar/data/1571996/000157199626000046/dell-20260731.htm",
-    "date": "2026-09-08"
+    "accession": "0001571996-26-000054",
+    "url": "https://www.sec.gov/Archives/edgar/data/1571996/000157199626000054/dell-20261030.htm",
+    "date": "2026-12-08"
    },
    "links": [
     {
@@ -1883,7 +1892,7 @@
   "NVDA": {
    "cik": 1045810,
    "name": "NVIDIA CORP",
-   "asOf": "2026-08-26",
+   "asOf": "2026-12-09",
    "filing": {
     "form": "10-K",
     "accession": "0001045810-26-000021",
@@ -1892,9 +1901,9 @@
    },
    "quarter": {
     "form": "10-Q",
-    "accession": "0001045810-26-000075",
-    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/nvda-20260726.htm",
-    "date": "2026-08-26"
+    "accession": "0001045810-26-000101",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm",
+    "date": "2026-12-09"
    },
    "links": [
     {
@@ -1962,14 +1971,14 @@
      "label": "One customer",
      "relation": "customer",
      "named": false,
-     "share": 16,
-     "quote": "For the first half of fiscal year 2027, three direct customers represented 16 %, 15 %, and 13 % of total revenue, all of which was primarily attributable to the Compute & Networking segment.",
+     "share": 13,
+     "quote": "For the first nine months of fiscal year 2027, four direct customers represented 13 %, 12 %, 12 %, and 11 % of total revenue, all of which were primarily attributable to the Compute & Networking segment.",
      "mentions": 1,
      "filing": {
       "form": "10-Q",
-      "accession": "0001045810-26-000075",
-      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/nvda-20260726.htm",
-      "date": "2026-08-26"
+      "accession": "0001045810-26-000101",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm",
+      "date": "2026-12-09"
      }
     },
     {
@@ -1977,14 +1986,14 @@
      "label": "Another customer",
      "relation": "customer",
      "named": false,
-     "share": 15,
-     "quote": "For the first half of fiscal year 2027, three direct customers represented 16 %, 15 %, and 13 % of total revenue, all of which was primarily attributable to the Compute & Networking segment.",
+     "share": 12,
+     "quote": "For the first nine months of fiscal year 2027, four direct customers represented 13 %, 12 %, 12 %, and 11 % of total revenue, all of which were primarily attributable to the Compute & Networking segment.",
      "mentions": 1,
      "filing": {
       "form": "10-Q",
-      "accession": "0001045810-26-000075",
-      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/nvda-20260726.htm",
-      "date": "2026-08-26"
+      "accession": "0001045810-26-000101",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm",
+      "date": "2026-12-09"
      }
     },
     {
@@ -1992,14 +2001,29 @@
      "label": "A third customer",
      "relation": "customer",
      "named": false,
-     "share": 13,
-     "quote": "For the first half of fiscal year 2027, three direct customers represented 16 %, 15 %, and 13 % of total revenue, all of which was primarily attributable to the Compute & Networking segment.",
+     "share": 12,
+     "quote": "For the first nine months of fiscal year 2027, four direct customers represented 13 %, 12 %, 12 %, and 11 % of total revenue, all of which were primarily attributable to the Compute & Networking segment.",
      "mentions": 1,
      "filing": {
       "form": "10-Q",
-      "accession": "0001045810-26-000075",
-      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000075/nvda-20260726.htm",
-      "date": "2026-08-26"
+      "accession": "0001045810-26-000101",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm",
+      "date": "2026-12-09"
+     }
+    },
+    {
+     "counterparty": null,
+     "label": "A fourth customer",
+     "relation": "customer",
+     "named": false,
+     "share": 11,
+     "quote": "For the first nine months of fiscal year 2027, four direct customers represented 13 %, 12 %, 12 %, and 11 % of total revenue, all of which were primarily attributable to the Compute & Networking segment.",
+     "mentions": 1,
+     "filing": {
+      "form": "10-Q",
+      "accession": "0001045810-26-000101",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm",
+      "date": "2026-12-09"
      }
     }
    ]
