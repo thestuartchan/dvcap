@@ -76,6 +76,10 @@ for (const part of ['METU', '20.41', 'avg 18.06', '+12.99%', 'SL 16.5', '8d'])
 ok('no direction marker — every position here is long', !/ L · /.test(line));
 ok('trims appear when a position has been scaled out', tradeLine(publicView({ ...row, derived: { ...row.derived, scaleOuts: [{ pct: 8.2 }, { pct: 14.1 }] } })).includes('trimmed +8%, +14%'));
 ok('and not when it has not', !tradeLine(v).includes('trimmed'));
+// A share the quote feed does not price (an Abu Dhabi listing) is valued at IBKR's statement close,
+// and the line says so, so it is never read as live.
+ok('a share priced at IBKR\'s close says so on its line', tradeLine(publicView({ ...row, markSource: 'close', markAsOf: '2026-08-25' })).includes(' (IBKR close)'));
+ok('a quoted share does not', !tradeLine(v).includes('IBKR close'));
 // A target reads in R when a stop makes R computable, and falls back to plain distance when it
 // does not — the reward on a unit of risk is the more useful of the two whenever it exists.
 ok('a target reads in R when there is a stop', tradeLine(publicView({ ...row, levels: [...row.levels, { kind: 'sell', at: 25.25 }] })).includes('TP 25.25 (+4.6R)'));
