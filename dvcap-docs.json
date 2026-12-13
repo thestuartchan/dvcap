@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-12T23:10:17.883Z",
+  "at": "2026-12-13T23:10:18.069Z",
   "docs": {
     "kofia": {
       "_README": "Korea manual-entry store (KOFIA margin loans / deposits / CMA / KOSPI / KR 3Y yields + CSOP 7709 units). Written by api/korea-save.js (dashboard paste → GitHub commit); read server-side by the Pre-Read and dashboard. `latest` = current value per field (raw units: 백만원 for currency, % for yields, points for KOSPI, integer for 7709 units) + its own asOf. `history` = append-only snapshots for the trend view. Do not hand-edit unless fixing a bad save.",
@@ -13603,7 +13603,7 @@
           "hyg_qqq_divergence": -0.24,
           "oas_actual_chg": -0.01,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.789Z"
+          "loggedAt": "2026-12-13T17:26:04.490Z"
         },
         {
           "date": "2026-09-09",
@@ -13611,7 +13611,7 @@
           "hyg_qqq_divergence": 0.03,
           "oas_actual_chg": 0.04,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.792Z"
+          "loggedAt": "2026-12-13T19:14:27.246Z"
         },
         {
           "date": "2026-09-10",
@@ -13619,7 +13619,7 @@
           "hyg_qqq_divergence": 0.11,
           "oas_actual_chg": -0.01,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.792Z"
+          "loggedAt": "2026-12-13T19:14:27.248Z"
         },
         {
           "date": "2026-09-11",
@@ -13627,7 +13627,7 @@
           "hyg_qqq_divergence": 0.6,
           "oas_actual_chg": -0.05,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.248Z"
         },
         {
           "date": "2026-09-14",
@@ -13635,7 +13635,7 @@
           "hyg_qqq_divergence": -0.9,
           "oas_actual_chg": 0.06,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.248Z"
         },
         {
           "date": "2026-09-15",
@@ -13643,7 +13643,7 @@
           "hyg_qqq_divergence": 1.59,
           "oas_actual_chg": 0.05,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.248Z"
         },
         {
           "date": "2026-09-16",
@@ -13651,7 +13651,7 @@
           "hyg_qqq_divergence": 0.43,
           "oas_actual_chg": -0.06,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-09-17",
@@ -13659,7 +13659,7 @@
           "hyg_qqq_divergence": 0.46,
           "oas_actual_chg": 0,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-09-18",
@@ -13667,7 +13667,7 @@
           "hyg_qqq_divergence": -1.38,
           "oas_actual_chg": -0.02,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-09-21",
@@ -13675,7 +13675,7 @@
           "hyg_qqq_divergence": -0.87,
           "oas_actual_chg": -0.02,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-09-22",
@@ -13683,7 +13683,7 @@
           "hyg_qqq_divergence": 0.38,
           "oas_actual_chg": 0.02,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-09-23",
@@ -13691,7 +13691,7 @@
           "hyg_qqq_divergence": -0.82,
           "oas_actual_chg": 0.05,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-09-24",
@@ -13699,7 +13699,7 @@
           "hyg_qqq_divergence": 0.1,
           "oas_actual_chg": 0.07,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-09-25",
@@ -13707,7 +13707,7 @@
           "hyg_qqq_divergence": 0.1,
           "oas_actual_chg": 0.13,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-09-28",
@@ -13715,7 +13715,7 @@
           "hyg_qqq_divergence": 0.65,
           "oas_actual_chg": 0.09,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-09-29",
@@ -13723,7 +13723,7 @@
           "hyg_qqq_divergence": 0.66,
           "oas_actual_chg": 0.06,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-09-30",
@@ -13731,7 +13731,7 @@
           "hyg_qqq_divergence": -0.42,
           "oas_actual_chg": 0.04,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-01",
@@ -13739,7 +13739,7 @@
           "hyg_qqq_divergence": -0.44,
           "oas_actual_chg": 0.12,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-02",
@@ -13747,7 +13747,7 @@
           "hyg_qqq_divergence": -0.71,
           "oas_actual_chg": -0.14,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-05",
@@ -13755,7 +13755,7 @@
           "hyg_qqq_divergence": -1.01,
           "oas_actual_chg": 0.02,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-06",
@@ -13763,7 +13763,7 @@
           "hyg_qqq_divergence": -0.79,
           "oas_actual_chg": -0.09,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-07",
@@ -13771,7 +13771,7 @@
           "hyg_qqq_divergence": -0.08,
           "oas_actual_chg": 0.06,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-08",
@@ -13779,7 +13779,7 @@
           "hyg_qqq_divergence": 0.13,
           "oas_actual_chg": 0.06,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-09",
@@ -13787,7 +13787,7 @@
           "hyg_qqq_divergence": 0.13,
           "oas_actual_chg": -0.04,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-12",
@@ -13795,7 +13795,7 @@
           "hyg_qqq_divergence": 0.38,
           "oas_actual_chg": 0,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-13",
@@ -13803,7 +13803,7 @@
           "hyg_qqq_divergence": 0.78,
           "oas_actual_chg": 0.05,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-14",
@@ -13811,7 +13811,7 @@
           "hyg_qqq_divergence": 0.3,
           "oas_actual_chg": 0.09,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-15",
@@ -13819,7 +13819,7 @@
           "hyg_qqq_divergence": 1.61,
           "oas_actual_chg": -0.02,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-16",
@@ -13827,7 +13827,7 @@
           "hyg_qqq_divergence": 1.67,
           "oas_actual_chg": 0.08,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-19",
@@ -13835,7 +13835,7 @@
           "hyg_qqq_divergence": 2.15,
           "oas_actual_chg": -0.02,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-20",
@@ -13843,7 +13843,7 @@
           "hyg_qqq_divergence": -1.25,
           "oas_actual_chg": 0.04,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-21",
@@ -13851,7 +13851,7 @@
           "hyg_qqq_divergence": -0.11,
           "oas_actual_chg": -0.06,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-22",
@@ -13859,7 +13859,7 @@
           "hyg_qqq_divergence": 2.15,
           "oas_actual_chg": 0.13,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-23",
@@ -13867,7 +13867,7 @@
           "hyg_qqq_divergence": 3.23,
           "oas_actual_chg": -0.02,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-27",
@@ -13875,7 +13875,7 @@
           "hyg_qqq_divergence": 0.18,
           "oas_actual_chg": -0.12,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-28",
@@ -13883,7 +13883,7 @@
           "hyg_qqq_divergence": -0.76,
           "oas_actual_chg": -0.04,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-10-30",
@@ -13891,7 +13891,7 @@
           "hyg_qqq_divergence": -0.75,
           "oas_actual_chg": 0.18,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-11-02",
@@ -13899,7 +13899,7 @@
           "hyg_qqq_divergence": -0.05,
           "oas_actual_chg": -0.01,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-11-04",
@@ -13907,7 +13907,7 @@
           "hyg_qqq_divergence": -0.39,
           "oas_actual_chg": -0.08,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-11-05",
@@ -13915,7 +13915,7 @@
           "hyg_qqq_divergence": 5.04,
           "oas_actual_chg": 0.16,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-11-06",
@@ -13923,7 +13923,7 @@
           "hyg_qqq_divergence": 4.95,
           "oas_actual_chg": -0.06,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-11-09",
@@ -13931,7 +13931,7 @@
           "hyg_qqq_divergence": -1.46,
           "oas_actual_chg": -0.08,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-11-10",
@@ -13939,7 +13939,7 @@
           "hyg_qqq_divergence": -2.89,
           "oas_actual_chg": -0.04,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.249Z"
         },
         {
           "date": "2026-11-11",
@@ -13947,7 +13947,7 @@
           "hyg_qqq_divergence": 0.28,
           "oas_actual_chg": 0,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-11-12",
@@ -13955,7 +13955,7 @@
           "hyg_qqq_divergence": 0.25,
           "oas_actual_chg": -0.1,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-11-13",
@@ -13963,7 +13963,7 @@
           "hyg_qqq_divergence": -0.16,
           "oas_actual_chg": 0.03,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-11-16",
@@ -13971,7 +13971,7 @@
           "hyg_qqq_divergence": 1.15,
           "oas_actual_chg": 0.11,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-11-17",
@@ -13979,7 +13979,7 @@
           "hyg_qqq_divergence": 2.4,
           "oas_actual_chg": 0.09,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-11-18",
@@ -13987,7 +13987,7 @@
           "hyg_qqq_divergence": 0.61,
           "oas_actual_chg": 0.04,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-11-19",
@@ -13995,7 +13995,7 @@
           "hyg_qqq_divergence": -0.16,
           "oas_actual_chg": 0.05,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-11-20",
@@ -14003,7 +14003,7 @@
           "hyg_qqq_divergence": 2.03,
           "oas_actual_chg": 0.24,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-11-23",
@@ -14011,7 +14011,7 @@
           "hyg_qqq_divergence": 5.41,
           "oas_actual_chg": -0.13,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-11-24",
@@ -14019,7 +14019,7 @@
           "hyg_qqq_divergence": -5.59,
           "oas_actual_chg": 0.09,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-11-25",
@@ -14027,7 +14027,7 @@
           "hyg_qqq_divergence": 2.37,
           "oas_actual_chg": 0.05,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-11-26",
@@ -14035,7 +14035,7 @@
           "hyg_qqq_divergence": 2.39,
           "oas_actual_chg": 0,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-11-27",
@@ -14043,7 +14043,7 @@
           "hyg_qqq_divergence": 0.77,
           "oas_actual_chg": -0.09,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-11-30",
@@ -14051,7 +14051,7 @@
           "hyg_qqq_divergence": 0.25,
           "oas_actual_chg": -0.08,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.793Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-12-01",
@@ -14059,7 +14059,7 @@
           "hyg_qqq_divergence": -0.54,
           "oas_actual_chg": -0.09,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.794Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-12-02",
@@ -14067,7 +14067,7 @@
           "hyg_qqq_divergence": -2.3,
           "oas_actual_chg": -0.03,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.794Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-12-07",
@@ -14075,7 +14075,7 @@
           "hyg_qqq_divergence": 2.67,
           "oas_actual_chg": 0.08,
           "direction_agreed": false,
-          "loggedAt": "2026-12-12T12:16:51.794Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-12-08",
@@ -14083,7 +14083,7 @@
           "hyg_qqq_divergence": 1.83,
           "oas_actual_chg": -0.03,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.794Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         },
         {
           "date": "2026-12-10",
@@ -14091,7 +14091,7 @@
           "hyg_qqq_divergence": -1.75,
           "oas_actual_chg": 0.11,
           "direction_agreed": true,
-          "loggedAt": "2026-12-12T12:16:51.794Z"
+          "loggedAt": "2026-12-13T19:14:27.250Z"
         }
       ],
       "intervention": {
@@ -14107,10 +14107,10 @@
       },
       "secYields": {
         "USFR": {
-          "value": 4.04,
-          "asOf": "2026-12-03",
-          "enteredAt": "2026-12-06T21:07:01.821Z",
-          "dtb3AtAsOf": 4.22
+          "value": 4.09,
+          "asOf": "2026-12-10",
+          "enteredAt": "2026-12-13T19:16:47.275Z",
+          "dtb3AtAsOf": 4.25
         }
       },
       "ism": {
@@ -24840,6 +24840,129 @@
           },
           "source": "client",
           "loggedAt": "2026-12-12T12:16:53.400Z"
+        },
+        {
+          "date": "2026-12-13",
+          "stagflation_p": 36,
+          "reflationary_p": 29,
+          "deflationary_p": 30,
+          "inflationary_p": 5,
+          "hawkish_repricing": "DISINFLATIONARY_EASING",
+          "live_regime": "stag",
+          "view_regime": "stag",
+          "pinned": false,
+          "hyg_chg": 0.22,
+          "hyg_qqq_divergence": -1.04,
+          "inputs": {
+            "weightedRecessionProb": 16.9,
+            "cpi": 3.73251,
+            "kalshi2027": 33,
+            "tape": {
+              "gold": "up",
+              "tlt": "up",
+              "xlu": "down",
+              "xlp": "down",
+              "spy": "up",
+              "qqq": "up",
+              "iwm": "down",
+              "btc": "up",
+              "breakevenBp": -4
+            },
+            "ladderSpread": 3.05,
+            "u3": 4,
+            "empPop": 59.3,
+            "oas": 3.76,
+            "tenY": 4.93,
+            "twoY": 4.78,
+            "consensusAlive": 0.989,
+            "regimeVintage": "fresh"
+          },
+          "state": {
+            "regime": {
+              "id": "ref",
+              "probs": {
+                "ref": 35,
+                "inf": 20,
+                "stag": 16,
+                "def": 29
+              },
+              "g": 0.04,
+              "gDrift": -0.45,
+              "i": -0.19,
+              "iDrift": -1.67,
+              "drifting": "def"
+            },
+            "conditions": {
+              "score": 68.3,
+              "band": "caution",
+              "comps": {
+                "credit": 91,
+                "equityVol": 70,
+                "ratesVol": 53,
+                "realYield": 70,
+                "funding": 48,
+                "breadth": 36,
+                "dollar": 95
+              }
+            },
+            "policy": {
+              "stance": "tightening",
+              "hikeOdds": 80,
+              "liq4w": 31
+            },
+            "sizing": 0.58,
+            "stage": 2
+          },
+          "axes": {
+            "growth": {
+              "state": "turning-down",
+              "lean": 1,
+              "market": {
+                "verdict": "SOFTENING",
+                "lean": -1,
+                "usable": 5,
+                "of": 5
+              },
+              "weekly": {
+                "verdict": "EXPANDING",
+                "lean": 1,
+                "usable": 4,
+                "of": 4
+              },
+              "monthly": {
+                "verdict": "EXPANDING",
+                "lean": 1,
+                "usable": 4,
+                "of": 4
+              }
+            },
+            "inflation": {
+              "state": "turning-cool",
+              "lean": 1,
+              "market": {
+                "verdict": "COLD",
+                "lean": -1,
+                "usable": 3,
+                "of": 3
+              },
+              "nowcast": {
+                "verdict": "HOT",
+                "lean": 1,
+                "usable": 2,
+                "of": 2
+              },
+              "printed": {
+                "verdict": "HOT",
+                "lean": 1,
+                "usable": 3,
+                "of": 3
+              }
+            },
+            "quadrant": null,
+            "quadrantRead": "between regimes — growth flat, inflation steady and cooling"
+          },
+          "source": "client",
+          "loggedAt": "2026-12-13T17:25:59.604Z"
         }
       ]
     },
