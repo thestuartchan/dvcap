@@ -1,0 +1,163 @@
+{
+ "_note": "A made-up book that spells its UAE shares two ways, as the Flex import (bare root) and the journal (<root>.AE) used to. Fake tickers, fake quantities and prices.",
+ "rows": [
+  {
+   "id": "ABCD-flex-11111111",
+   "symbol": "ABCD",
+   "currency": "AED",
+   "side": "long",
+   "multiplier": 1,
+   "tags": [
+    "flex"
+   ],
+   "fills": [
+    {
+     "id": "f0",
+     "side": "buy",
+     "qty": 1000,
+     "price": 4.0,
+     "date": "2026-12-08",
+     "note": "IBKR position average cost"
+    }
+   ]
+  },
+  {
+   "id": "WXYZ-j123456",
+   "symbol": "WXYZ.AE",
+   "currency": "AED",
+   "side": "long",
+   "multiplier": 1,
+   "tags": [
+    "journal"
+   ],
+   "fills": [
+    {
+     "id": "j1",
+     "side": "buy",
+     "qty": 5000,
+     "price": 2.5,
+     "date": "2026-10-21"
+    }
+   ]
+  },
+  {
+   "id": "ZZZ-open",
+   "symbol": "ZZZ",
+   "currency": "USD",
+   "side": "long",
+   "multiplier": 1,
+   "fills": [
+    {
+     "id": "u1",
+     "side": "buy",
+     "qty": 10,
+     "price": 100,
+     "date": "2026-06-12"
+    }
+   ]
+  },
+  {
+   "id": "ZZQ-j777777",
+   "symbol": "ZZQ",
+   "currency": "USD",
+   "side": "long",
+   "multiplier": 100,
+   "legs": [
+    {
+     "right": "P",
+     "strike": 90,
+     "expiry": "2027-06-18",
+     "side": "long",
+     "ratio": 1
+    },
+    {
+     "right": "P",
+     "strike": 80,
+     "expiry": "2027-06-18",
+     "side": "short",
+     "ratio": 1
+    }
+   ],
+   "fills": [
+    {
+     "id": "o1",
+     "side": "buy",
+     "qty": 2,
+     "price": 3.1,
+     "date": "2026-11-20"
+    }
+   ],
+   "instrument": "spread",
+   "underlying": "ZZQ"
+  }
+ ],
+ "statementPositions": [
+  {
+   "symbol": "WXYZ",
+   "root": "WXYZ",
+   "currency": "AED",
+   "listingExchange": "DFM",
+   "assetCategory": "STK",
+   "qty": 5000,
+   "costBasisPrice": 2.5,
+   "conid": "90000001"
+  },
+  {
+   "symbol": "ABCD",
+   "root": "ABCD",
+   "currency": "AED",
+   "listingExchange": "ADX",
+   "assetCategory": "STK",
+   "qty": 1000,
+   "costBasisPrice": 4.0,
+   "conid": "90000002"
+  }
+ ],
+ "ibkrSnapshot": [
+  {
+   "asset_class": "STK",
+   "contract_description": "ABCD @ADX",
+   "position": 1000,
+   "currency": "AED",
+   "average_price": 4.0,
+   "market_price": 4.1,
+   "contract_id": 90000002
+  },
+  {
+   "asset_class": "STK",
+   "contract_description": "WXYZ @DFM",
+   "position": 5000,
+   "currency": "AED",
+   "average_price": 2.5,
+   "market_price": 3.0,
+   "contract_id": 90000001
+  },
+  {
+   "asset_class": "STK",
+   "contract_description": "ZZZ",
+   "position": 10,
+   "currency": "USD",
+   "average_price": 100,
+   "market_price": 101,
+   "contract_id": 90000003
+  },
+  {
+   "asset_class": "OPT",
+   "contract_description": "ZZQ Jun18'27 90 PUT @AMEX",
+   "position": 2,
+   "currency": "USD",
+   "average_price": 510,
+   "market_price": 5.2,
+   "contract_id": 90000004
+  },
+  {
+   "asset_class": "OPT",
+   "contract_description": "ZZQ Jun18'27 80 PUT @AMEX",
+   "position": -2,
+   "currency": "USD",
+   "average_price": 200,
+   "market_price": 2.0,
+   "contract_id": 90000005
+  }
+ ]
+}

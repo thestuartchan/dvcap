@@ -72,6 +72,7 @@ import { buildFromStatement, keepTodayOrders } from '../lib/journalBook.js';
 import { readJournal } from '../lib/journalStore.js';
 import { kvSetNxEx } from '../lib/kv.js';
 import HOLIDAYS from '../data/holidays.json' with { type: 'json' };
+import { canonicalRows } from '../lib/listings.js';
 
 // The same optional secret the card endpoint uses, so the scheduler carries one key rather than
 // two. Unset leaves both open, which is the state the project starts in.
@@ -121,7 +122,10 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
   const stored = await kvGetJson(CONSOLE_KEY);
   // One card, one id — renamed exactly as the console renames them on load (lib/rowIds.js), so the
   // banner's "Record it" opens the card it names.
-  const rows = normalizeRows(Array.isArray(stored?.rows) ? stored.rows : []).rows;
+  // One spelling for a dirham share (lib/listings.js canonicalRows): a book stored before it is
+  // rewritten on this sync, so the bare spellings the Flex import used to write go away.
+  const canon = canonicalRows(normalizeRows(Array.isArray(stored?.rows) ? stored.rows : []).rows);
+  const rows = canon.rows;
   // NOTE: no applyRolls. A rolled position's entry is back-adjusted for the card; the broker reports
   // the contract, not the trade, so reconciling against the adjusted figure would disagree with
   // every statement for ever. And CLOSED rows are passed in as well as open ones — the statement is
@@ -453,7 +457,7 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
   if (apply) result.told = await tell(rec2, asOf, apply && tradeRows ? tradePlan : null, journal);
   const writingTrades = apply && !!tradeRows;
   const closingExpiries = apply && autoPlans.length > 0;
-  if (!fresh.length && !plan.ack.length && !writingTrades && !closingExpiries && !from0) {
+  if (!fresh.length && !plan.ack.length && !writingTrades && !closingExpiries && !from0 && !(apply && canon.changed)) {
     if (apply) await kvSetJson(FLEX_NOTE_KEY, noteOf());
     return result;
   }
@@ -472,6 +476,7 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
   result.applied = !!(fresh.length || plan.ack.length || writingTrades || closingExpiries);
   if (closingExpiries) result.expiries.applied = true;
   if (from0) result.watermarkSet = from0;
+  if (canon.changed) result.symbolsCanonical = canon.changed;   // rows re-spelt <root>.AE (count only)
   if (fresh.length) result.added = fresh.map(r => r.id);
   if (writingTrades) result.trades.applied = true;
 
