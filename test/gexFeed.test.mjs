@@ -44,7 +44,7 @@ const json = JSON.stringify(p);
 
 {
   eq('the brief\'s fields, in its order', Object.keys(p), ['ticker', 'as_of_utc', 'source_snapshot_utc', 'mode', 'spot', 'net_gex_per_1pct',
-     'net_ex_today', 'net_today', 'flip', 'call_wall', 'pin_top', 'put_support', 'trapdoor', 'pin_box', 'balance', 'expiries', 'strikes', 'post_expiry_pivot', 'cross_check', 'risk_free', 'atm_iv_source', 'atm_iv_reason']);
+     'net_ex_today', 'net_today', 'flip', 'call_wall', 'call_wall_ex_today', 'pin_top', 'put_support', 'trapdoor', 'pin_box', 'balance', 'expiries', 'strikes', 'post_expiry_pivot', 'cross_check', 'risk_free', 'move_1sd_basis', 'session_1sd', 'atm_iv_source', 'atm_iv_reason']);
   eq('ACCEPTANCE: none of the banned words', feedLeaks(json), []);
   eq('the banned list is the brief\'s', FEED_BANNED, ['position', 'qty', 'nlv', 'journal', 'alert', 'key', 'token']);
   eq('…and the check catches each of them, keys and values, any case', ['{"Position":1}', '{"a":"NLV"}', '{"token":1}', '{"k":"my key"}'].map(s => feedLeaks(s).length > 0), [true, true, true, true]);
@@ -54,8 +54,9 @@ const json = JSON.stringify(p);
   eq('times and mode', [p.as_of_utc, p.source_snapshot_utc, p.mode], ['2026-09-29T14:02:00.000Z', '2026-09-29T13:55:10.000Z', 'live_recompute']);
   eq('spot and net GEX per 1% as the tab shows them', [p.spot, p.net_gex_per_1pct], [736.53, -894270017]);
   eq('flip: line, zone, width, and a fragile flip is not usable', p.flip, { line: 738.61, zone_lo: 707.78, zone_hi: 738.61, zone_pct: 4.18, usable: false });
-  eq('call wall', p.call_wall, { strike: 760, kind: 'ceiling', gamma: 644873892, expiries_peaking: 1, of: 6 });
-  eq('put support', p.put_support, { strike: 726, gamma: 408245943, expiry: '2026-09-30', peaks: 1, of: 6 });
+  // 760's positive gamma is all in Oct 2, not today's Sep 29: it carries.
+  eq('call wall', p.call_wall, { strike: 760, kind: 'ceiling', gamma: 644873892, expiries_peaking: 1, peak_expiries: 1, of: 6, scope: 'carry', today_share_pct: 2.8 });
+  eq('put support', p.put_support, { strike: 726, gamma: 408245943, expiry: '2026-09-30', peaks: 1, of: 6, scope: 'carry', today_share_pct: 0 });
   eq('trapdoors', p.trapdoor, { near: { strike: 736, gamma: -1077692644, gamma_today: null, expiry: '2026-09-29' }, deep: { strike: 730, gamma: -1214781579, gamma_today: null, expiry: '2026-09-30' } });
   eq('pin box', p.pin_box, { lo: 732, hi: 741, expiry: '2026-09-29', share_pct: 52.8, magnets: [740], magnet_gamma: {} });
   // A stored board's own label (no rule inputs on it); a recomputed board carries them.
@@ -68,14 +69,21 @@ const json = JSON.stringify(p);
   eq('post-expiry pivot', p.post_expiry_pivot, { from: 738.61, to: 731.2 });
   eq('cross-check: agreements and disagreements, the spot clock left out, CBOE time', [p.cross_check.agrees.map(c => c.check), p.cross_check.disagrees, p.cross_check.cboe_snapshot_utc],
      [['call wall'], [{ check: 'put wall ↔ trapdoor', ours: 730, theirs: 725 }], '2026-09-29T01:30:23.000Z']);
-  // DTB3 lands a business day late; stale means more than two business days older than the board.
-  eq("risk-free: Friday's print on Tuesday's board is two business days — live", p.risk_free, { rate: 0.0408, source: 'DTB3 2026-09-25', as_of: '2026-09-25', status: 'live' });
+  // The label is the print's age behind the last business day before the board's date (14 Dec brief):
+  // live 0, lagged 1–3 (age_bdays), stale beyond. DTB3 posts a business day late, so lagged by 1 says so.
+  eq("risk-free: Friday's print on Tuesday's board is one behind Monday — lagged", p.risk_free,
+     { rate: 0.0408, source: 'DTB3 2026-09-25', as_of: '2026-09-25', status: 'lagged', age_bdays: 1,
+       note: 'usual for DTB3, which posts a business day late: the 2026-09-28 print lands that afternoon' });
   const old = gexFeedPayload('QQQ', { ...board, row: { ...board.row, rateSource: 'DTB3 2026-09-24' } }, { asOf: '2026-09-29T14:02:00Z' });
-  eq("…Thursday's on Tuesday is three — stale", old.risk_free.status, 'stale');
+  eq("…Thursday's on Tuesday is two behind — lagged, no note", [old.risk_free.status, old.risk_free.age_bdays, 'note' in old.risk_free], ['lagged', 2, false]);
   const mon = gexFeedPayload('QQQ', { ...board, row: { ...board.row, rateSource: 'DTB3 2026-10-01' } }, { asOf: '2026-10-05T13:14:00Z' });
-  eq("…the 5 Oct read: Thursday's print on Monday is two — live", mon.risk_free.status, 'live');
+  eq("…the 5 Oct read: Thursday's print on Monday is one behind Friday — lagged", [mon.risk_free.status, mon.risk_free.age_bdays], ['lagged', 1]);
+  const yest = gexFeedPayload('QQQ', { ...board, row: { ...board.row, rateSource: 'DTB3 2026-09-28' } }, { asOf: '2026-09-29T14:02:00Z' });
+  eq("…the last business day's print is live", [yest.risk_free.status, yest.risk_free.age_bdays], ['live', 0]);
   const today = gexFeedPayload('QQQ', { ...board, row: { ...board.row, rateSource: 'DTB3 2026-09-29' } }, { asOf: '2026-09-29T14:02:00Z' });
   eq('…one dated the board\'s own day is live', today.risk_free.status, 'live');
+  const week = gexFeedPayload('QQQ', { ...board, row: { ...board.row, rateSource: 'DTB3 2026-09-21' } }, { asOf: '2026-09-29T14:02:00Z' });
+  eq('…five business days behind is stale', [week.risk_free.status, week.risk_free.age_bdays], ['stale', 5]);
   const failed = gexFeedPayload('QQQ', { ...board, row: { ...board.row, rateStatus: 'unavailable' } }, { asOf: '2026-09-29T14:02:00Z' });
   eq('…and unavailable stays unavailable', failed.risk_free.status, 'unavailable');
 }
@@ -89,8 +97,9 @@ const json = JSON.stringify(p);
 }
 {
   const bare = gexFeedPayload('SPY', { row: { spot: 765.61, flipLevel: 771.31, flipZoneLo: 762.78, flipZoneHi: 771.31, flipFragile: false } }, {});
-  eq('a board with less on it: nulls, never a crash', [bare.pin_box, bare.balance, bare.post_expiry_pivot, bare.cross_check, bare.strikes, bare.flip.usable, bare.mode],
-     [null, null, null, null, [], true, 'settled']);
+  eq('a board with less on it: nulls, never a crash', [bare.pin_box, bare.balance, bare.post_expiry_pivot, bare.strikes, bare.flip.usable, bare.mode, bare.call_wall_ex_today, bare.session_1sd],
+     [null, null, null, [], true, 'settled', null, null]);
+  eq('…and the cross-check says why it is empty', [bare.cross_check.status, bare.cross_check.agrees, typeof bare.cross_check.reason], ['not_run_in_mode', [], 'string']);
   eq('no support is a null strike, as the tab says "none"', bare.put_support.strike, null);
 }
 {
