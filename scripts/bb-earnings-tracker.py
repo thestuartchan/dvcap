@@ -13,14 +13,16 @@ The rule, exactly as backtested (10 years, 18 big-tech names):
 
 Research only: market data, no account data. Prices are Yahoo daily bars fetched with curl (proxy-aware).
 
-  scan      python3 -I scripts/bb-earnings-tracker.py scan --dates dates.json --since 2026-12-01 --out new.json
-            dates.json: {"ORCL": ["2026-12-09", ...], ...} report dates (calendar dates, time not needed).
+  scan      python3 -I scripts/bb-earnings-tracker.py scan --days 7 --out new.json
+            Report dates come from Nasdaq's public earnings calendar (the source the Signal Board's buyback
+            blackout row already uses), one request per weekday over the last --days calendar days. Or pass
+            --dates dates.json ({"ORCL": ["2026-12-09", ...]}) with --since to supply them yourself.
             Writes every decided reaction since --since, with signal / pattern flags; band_middle lists the hits.
   outcomes  python3 -I scripts/bb-earnings-tracker.py outcomes --open open.json --out out.json
             open.json: [{"t": "ORCL", "react": "2026-12-10", "dir": "down"}, ...]
 """
 import argparse, json, math, subprocess, sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 N, K = 20, 2.0
 HORIZONS = (1, 5, 10, 20)
@@ -43,6 +45,33 @@ def bars(symbol, rng="1y"):
         # Daily bars are stamped at the New York open; +4h keeps the stamp on the New York date.
         out.append({"d": datetime.fromtimestamp(ts + 4 * 3600, tz=timezone.utc).strftime("%Y-%m-%d"), "o": o, "c": c})
     return out
+
+
+NASDAQ_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+
+
+def nasdaq_dates(days, today=None):
+    """{ticker: [report dates]} for the tracked names, from Nasdaq's earnings calendar over the last `days` days.
+    Returns (dates, failed_days)."""
+    today = today or datetime.now(timezone(timedelta(hours=-5))).date()
+    out, failed = {}, []
+    for i in range(days + 1):
+        d = today - timedelta(days=i)
+        if d.weekday() >= 5:
+            continue
+        ds = d.isoformat()
+        try:
+            raw = subprocess.run(["curl", "-sS", "--max-time", "20", "-A", NASDAQ_UA, "-H", "Accept: application/json",
+                                  f"https://api.nasdaq.com/api/calendar/earnings?date={ds}"], capture_output=True, text=True, check=True).stdout
+            rows = ((json.loads(raw).get("data") or {}).get("rows")) or []
+        except (subprocess.CalledProcessError, ValueError, AttributeError):
+            failed.append(ds)
+            continue
+        for r in rows:
+            sym = str(r.get("symbol") or "").upper()
+            if sym in TICKERS:
+                out.setdefault(sym, []).append(ds)
+    return out, failed
 
 
 def bands(closes):
@@ -142,15 +171,24 @@ def outcomes(open_rows):
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("scan"); s.add_argument("--dates", required=True); s.add_argument("--since", required=True); s.add_argument("--out", required=True)
+    s = sub.add_parser("scan"); s.add_argument("--dates"); s.add_argument("--since"); s.add_argument("--days", type=int, default=7); s.add_argument("--out", required=True)
     o = sub.add_parser("outcomes"); o.add_argument("--open", required=True); o.add_argument("--out", required=True)
     a = ap.parse_args()
     if a.cmd == "scan":
-        dates = {t: v for t, v in json.load(open(a.dates)).items() if t in TICKERS}
-        rows = scan(dates, a.since)
+        failed = []
+        if a.dates:
+            if not a.since:
+                ap.error("--dates needs --since")
+            dates, since = {t: v for t, v in json.load(open(a.dates)).items() if t in TICKERS}, a.since
+        else:
+            dates, failed = nasdaq_dates(a.days)
+            since = (datetime.now(timezone(timedelta(hours=-5))).date() - timedelta(days=a.days)).isoformat()
+        rows = scan(dates, since)
         hits = [x for x in rows if x.get("pattern") == "band to past the middle" and x.get("signal")]
-        json.dump({"since": a.since, "reactions": rows, "band_middle": hits}, open(a.out, "w"), indent=1)
-        print(f"{len(rows)} reactions ({sum(x['status'] == 'pending' for x in rows)} pending), {len(hits)} band -> past the middle")
+        json.dump({"since": since, "source": "dates file" if a.dates else "Nasdaq earnings calendar", "calendar_days_failed": failed,
+                   "reported": dates, "reactions": rows, "band_middle": hits}, open(a.out, "w"), indent=1)
+        print(f"{sum(len(v) for v in dates.values())} reports, {len(rows)} reactions ({sum(x['status'] == 'pending' for x in rows)} pending), "
+              f"{len(hits)} band -> past the middle" + (f"; calendar failed for {len(failed)} day(s)" if failed else ""))
     else:
         rows = outcomes(json.load(open(a.open)))
         json.dump(rows, open(a.out, "w"), indent=1)
