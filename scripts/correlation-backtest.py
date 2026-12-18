@@ -7,7 +7,7 @@
 #   D=/tmp/corr; mkdir -p $D
 #   NOTE: Cboe closed these history CSVs to automated clients on 19 Nov 2026; VIX and DSPX are on Yahoo (^VIX, ^DSPX),
 #   COR1M and VIXEQ have no free full history — a saved copy is needed to rerun this.
-#   for s in COR1M VIXEQ VIX DSPX; do curl -sSL "https://cdn.cboe.com/api/global/us_indices/daily_prices/${s}_History.csv" -o $D/$s.csv; done
+#   (walled — answers a bot page, not a CSV) for s in COR1M VIXEQ VIX DSPX; do curl -sSL "https://cdn.cboe.com/api/global/us_indices/daily_prices/${s}_History.csv" -o $D/$s.csv; done
 #   curl -sS https://squeezemetrics.com/monitor/static/DIX.csv -o $D/dix.csv
 #   for s in SPY QQQ; do curl -sS -A Mozilla/5.0 \
 #     "https://query1.finance.yahoo.com/v8/finance/chart/$s?interval=1d&period1=1136073600&period2=$(date +%s)" -o $D/$s.d.json; done
@@ -52,6 +52,9 @@ def cboe(name):
     out = {}
     with open(f'{D}/{name}.csv') as f:
         rows = list(csv.reader(f))
+    # Since 19 Nov 2026 a fresh pull is Cloudflare's bot page, not a CSV: stop, labelled, never a stale read.
+    if not rows or not rows[0] or rows[0][0].lstrip().startswith('<'):
+        sys.exit(f'{name}: unavailable: Cboe walled (19 Nov 2026) — {D}/{name}.csv is not a Cboe history CSV; use a saved copy')
     head = [h.strip().upper() for h in rows[0]]; ci = head.index('CLOSE') if 'CLOSE' in head else len(head) - 1
     for r in rows[1:]:
         try:

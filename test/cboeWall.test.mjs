@@ -73,5 +73,21 @@ const ok = (n, c) => eq(n, !!c, true);
   eq('no chain, a plain refusal', (await fetchYahooIvChain('XYZ', { chainOf: async () => null, auth: null })).ok, false);
 }
 
+// ── every remaining Cboe caller fails loudly, labelled (18 Dec brief) ──
+{
+  const { CBOE_UNAVAILABLE } = await import('../lib/cboe.js');
+  const { CROSSCHECK_SOURCES } = await import('../lib/crossCheckFeed.js');
+  const { fetchSeries } = await import('../lib/impliedCorrelation.js');
+  eq('one label', CBOE_UNAVAILABLE, 'unavailable: Cboe walled');
+  const real = globalThis.fetch; let asked = 0;
+  globalThis.fetch = async () => { asked++; throw new Error('should not be asked'); };
+  try {
+    const pc = await CROSSCHECK_SOURCES.put_call({ now: new Date('2026-12-18T12:00:00Z') }).then(() => 'resolved', e => String(e.message));
+    eq('cross-check put/call: an error that leads with the label, no request', [pc.startsWith(CBOE_UNAVAILABLE), asked], [true, 0]);
+    const ic = await fetchSeries('COR1M', { fetchImpl: async () => { throw new Error('HTTP 404'); } });
+    eq('implied correlation: unavailable, labelled, never a stale value', [ic.ok, ic.rows ?? null, ic.error.includes(CBOE_UNAVAILABLE)], [false, null, true]);
+  } finally { globalThis.fetch = real; }
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 if (fail) process.exit(1);

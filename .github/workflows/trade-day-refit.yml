@@ -11,12 +11,13 @@
 # changed by a person, by hand, after reading the report. Within the threshold nothing is committed; the
 # report is in the run's summary.
 #
-# WHEN. The first weekday after each quarter-end, 13:23 UTC (after Cboe's VIX/VXN history and
+# WHEN. The first weekday after each quarter-end, 13:23 UTC (after Yahoo's ^VIX/^VXN bars and
 # SqueezeMetrics' DIX.csv carry the quarter's last session). Cron cannot say "first weekday", and with both
 # day fields set it ORs them, so the schedule fires on the 1st–3rd of Jan/Apr/Jul/Oct and a guard step
 # keeps only the first weekday (the 1st on a weekday, else the Monday on the 2nd or 3rd).
 #
-# SOURCES. Free and keyless: SqueezeMetrics DIX.csv, Cboe VIX/VXN history CSVs, Yahoo daily bars. No paid
+# SOURCES. Free and keyless: SqueezeMetrics DIX.csv and Yahoo daily bars (QQQ, SPY, ^GSPC, ^VIX, ^VXN).
+# Cboe's VIX/VXN history CSVs are not fetched: Cboe closed them to automated clients on 19 Nov 2026. No paid
 # service, no secret beyond the workflow's own GITHUB_TOKEN. The log prints counts and verdicts only —
 # public market statistics.
 
