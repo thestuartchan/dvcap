@@ -258,7 +258,7 @@ def main():
         rep.append(f'| {t} | {o["span"]} | {o["n"]} | {o["bss"]:+.4f} [{o["bss_90"][0]:+.4f}, {o["bss_90"][1]:+.4f}] | {o["bss_band"]:+.4f} [{o["bss_band_90"][0]:+.4f}, {o["bss_band_90"][1]:+.4f}] | {o["auc"]} | {o["skill"]} | {was["skill"]} |')
     changed = bool(reasons)
     rep.append('\n## Verdict\n\n' + ('**Changed beyond the thresholds**, so a proposal is opened:\n' + '\n'.join(f'- {r}' for r in reasons) if changed else 'Within the thresholds: no proposal.') + '\n')
-    rep.append('Market data only (SqueezeMetrics DIX.csv, Cboe VIX/VXN history, Yahoo daily bars).\n')
+    rep.append('Market data only (SqueezeMetrics DIX.csv; VIX/VXN from Yahoo ^VIX/^VXN, or a saved Cboe CSV if one is given; Yahoo daily bars).\n')
     json.dump(prop, open(f'{outdir}/proposed.json', 'w'), indent=1)
     open(f'{outdir}/report.md', 'w').write('\n'.join(rep))
     json.dump({'cutoff': str(cutoff.date()), 'changed': changed, 'reasons': reasons}, open(f'{outdir}/status.json', 'w'), indent=1)
