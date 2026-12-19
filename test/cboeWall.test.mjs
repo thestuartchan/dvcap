@@ -94,7 +94,8 @@ const ok = (n, c) => eq(n, !!c, true);
   const { fetchSeries } = await import('../lib/impliedCorrelation.js');
   eq('one label', CBOE_UNAVAILABLE, 'unavailable: Cboe walled');
   const real = globalThis.fetch; let asked = 0;
-  globalThis.fetch = async () => { asked++; throw new Error('should not be asked'); };
+  // Only requests to Cboe count: where a KV store is configured (Vercel's build), the archive step reads it.
+  globalThis.fetch = async (u) => { if (/cboe\.com/i.test(String(u?.url ?? u))) asked++; throw new Error('should not be asked'); };
   try {
     const pc = await CROSSCHECK_SOURCES.put_call({ now: new Date('2026-12-18T12:00:00Z') }).then(() => 'resolved', e => String(e.message));
     eq('cross-check put/call: an error that leads with the label, no request', [pc.startsWith(CBOE_UNAVAILABLE), asked], [true, 0]);
