@@ -73,6 +73,20 @@ const ok = (n, c) => eq(n, !!c, true);
   eq('no chain, a plain refusal', (await fetchYahooIvChain('XYZ', { chainOf: async () => null, auth: null })).ok, false);
 }
 
+// ── the last Cboe prints are kept, once, with no expiry (19 Dec) ──
+{
+  const { archiveCboePutCall, PC_ARCHIVE_KEY } = await import('../lib/crossCheckFeed.js');
+  const store = new Map([['dvcap:xc:v1:putcall-history', { rows: [{ date: '2026-11-17', equity: 0.61 }, { date: '2026-11-18', equity: 0.64 }], none: [] }]]);
+  const io = { get: async k => store.get(k) ?? null, set: async (k, v) => { store.set(k, v); return true; }, configured: () => true, now: new Date('2026-12-19T00:00:00Z') };
+  const a = await archiveCboePutCall(io);
+  eq('copied to the archive key', [a.archived, a.rows, a.from, a.to, store.get(PC_ARCHIVE_KEY)?.rows?.length], [true, 2, '2026-11-17', '2026-11-18', 2]);
+  store.delete('dvcap:xc:v1:putcall-history');
+  const b = await archiveCboePutCall(io);
+  eq('the source expiring later leaves the archive alone', [b.archived, b.rows, store.get(PC_ARCHIVE_KEY)?.rows?.length], [true, 2, 2]);
+  const c = await archiveCboePutCall({ ...io, get: async () => null });
+  eq('nothing left: said so', [c.archived, c.why], [false, 'no cached history left']);
+}
+
 // ── every remaining Cboe caller fails loudly, labelled (18 Dec brief) ──
 {
   const { CBOE_UNAVAILABLE } = await import('../lib/cboe.js');
