@@ -1,6 +1,6 @@
 // test/bookMcp.test.mjs — the book connector for the Position Desk (lib/bookMcp.js, api/tradecard.js serveBookMcp).
 // Fake tickers only.
-import { positionView, bookView, bookRpc, bookTokenMatches, bookSecretReport, bookRequestShape, BOOK_TOKEN_ENV } from '../lib/bookMcp.js';
+import { positionView, bookView, book2View, bookRpc, bookTokenMatches, bookSecretReport, bookRequestShape, BOOK_TOKEN_ENV } from '../lib/bookMcp.js';
 import { handleRpc, TOOLS } from '../lib/gammaMcp.js';
 import { derivePosition, positionPnl } from '../lib/positions.js';
 import { serveBookMcp } from '../api/tradecard.js';
@@ -126,6 +126,23 @@ const req = (token, body, method = 'POST') => ({ method, query: { bookmcp: token
   const shape = bookRequestShape({ method: 'POST', headers: { accept: 'application/json', 'x-forwarded-for': '1.2.3.4' }, query: { bookmcp: TOKEN }, body: { jsonrpc: '2.0', id: 1, method: 'initialize' } }, false, new Date('2026-11-05T20:00:00Z'));
   eq('the log keeps a shape', [shape.method, shape.matched, shape.rpc, shape.accept], ['POST', false, 'initialize', 'application/json']);
   ok('never the token or the IP', !/b{20}|1\.2\.3\.4/.test(JSON.stringify(shape)));
+}
+
+// ── book v2 in shadow (revamp Phase 1): its rows against IBKR live, cash equivalents as cash ──
+{
+  const fill = (qty) => [{ side: 'buy', qty, price: 10, date: '2026-12-01' }];
+  const rows = [
+    { id: 'ZZQ-a', symbol: 'ZZQ', side: 'long', currency: 'USD', origin: 'saved', fills: fill(10), derived: derivePosition(fill(10), {}) },
+  ];
+  const snap = { at: '2026-12-19T10:00:00Z', positions: [
+    { key: 'S:ZZQ|USD', kind: 'stock', symbol: 'ZZQ', currency: 'USD', qty: 10 },
+    { key: 'S:USFR|USD', kind: 'stock', symbol: 'USFR', currency: 'USD', qty: 5 },
+  ] };
+  const v = book2View({ at: 'x', asOf: '2026-12-18', summary: { rows: 1 }, rows, findings: [{ kind: 'ungrouped', id: 'ZZQ-a', note: 'n', conid: '1' }], oldBook: [] }, snap, '2026-12-19T11:00:00Z');
+  eq('shadow rows are ids, quantity and origin', v.positions, [{ id: 'ZZQ-a', symbol: 'ZZQ', origin: 'saved', side: 'long', qty: 10, structure: null }]);
+  eq('a cash equivalent at IBKR is the cash line, not a difference', [v.recon.ok, v.recon.diffs.length, v.recon.cashEquivalents], [true, 0, ['USFR']]);
+  eq('findings carry no contract ids', Object.keys(v.findings[0]), ['kind', 'id', 'note']);
+  eq('no shadow book, no block', book2View(null, snap, 'x'), null);
 }
 
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);

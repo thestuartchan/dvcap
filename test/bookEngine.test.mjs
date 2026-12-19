@@ -45,7 +45,7 @@ const byId = (b, id) => b.rows.find(r => r.id === id);
   const r = b.rows[0];
   eq('the flipped saved leg is reported', b.findings.map(f => f.kind), ['group-flipped']);
   eq('the two legs of one order become one spread of 2', [b.rows.length, r.derived.qty, legsOf(r), r.origin], [1, 2, 'long 1x 690P / short 1x 640P', 'auto']);
-  eq('and it is proposed for saving', b.proposals.map(p => [p.id, p.how, p.legs.map(l => l.sign)]), [['ZZP-g9001', 'one IBKR order', [1, -1]]]);
+  eq('and it is proposed for saving, under the old import\'s id', b.proposals.map(p => [p.id, p.how, p.legs.map(l => l.sign)]), [['ZZP-flex-opt-31-32', 'one IBKR order', [1, -1]]]);
 }
 
 // ── a credit spread is the spread sold ──
@@ -94,11 +94,23 @@ const byId = (b, id) => b.rows.find(r => r.id === id);
   eq('a spread keeps its id, legs by contract id, and its notes', [Object.keys(m.notes.groups), m.notes.groups['ZZV-old'].legs, m.notes.groups['ZZV-old'].thesis, m.notes.groups['ZZV-old'].opened],
     [['ZZV-old'], [{ conid: '11', ratio: 1, sign: 1 }, { conid: '12', ratio: 1, sign: -1 }], 'kept', '2026-12-14']);
   eq('a Hong Kong share finds IBKR\'s unpadded code', m.notes.singles['81']?.id, 'ZZK-open');
-  eq('a row IBKR does not hold, and a second claim on a contract, are reported', m.report.map(r => [r.id, r.kind]), [['ZZGONE', 'not-held'], ['ZZSHORTP', 'shared-contract']]);
+  eq('a row IBKR does not hold, and a leg saved the wrong way round, are reported', m.report.map(r => [r.id, r.kind]), [['ZZGONE', 'not-held'], ['ZZSHORTP', 'flipped']]);
   const b = buildBook({ positions, notes: m.notes });
   eq('after migration the book is IBKR\'s size under the old ids', b.rows.map(r => [r.id, r.derived.qty]), [['ZZV-old', 8], ['ZZK-open', 1000]]);
   const cmp = compareBooks(rows, b.rows, bookContracts);
   eq('the shadow comparison names what the old ledger had wrong', cmp.differ > 0, true);
+}
+
+// ── two cards sharing one contract, when IBKR holds enough for both ──
+{
+  const rows = [
+    { id: 'ZZJ-a', symbol: 'ZZJ', underlying: 'ZZJ', instrument: 'spread', side: 'long', legs: [{ right: 'C', strike: 63, expiry: '2027-01-08', side: 'long', ratio: 1 }, { right: 'C', strike: 68, expiry: '2027-01-08', side: 'short', ratio: 1 }], fills: [{ side: 'buy', qty: 1, price: 1, date: '2026-11-11' }] },
+    { id: 'ZZJ-b', symbol: 'ZZJ', underlying: 'ZZJ', instrument: 'spread', side: 'long', legs: [{ right: 'C', strike: 63, expiry: '2027-01-08', side: 'long', ratio: 1 }, { right: 'C', strike: 65, expiry: '2027-01-08', side: 'short', ratio: 1 }], fills: [{ side: 'buy', qty: 1, price: 1, date: '2026-11-20' }] },
+  ];
+  const positions = [opt('91', 'ZZJ', 'C', 63, 2, 1, { expiry: '20270108' }), opt('92', 'ZZJ', 'C', 68, -1, 0.5, { expiry: '20270108' }), opt('93', 'ZZJ', 'C', 65, -1, 0.5, { expiry: '20270108' })];
+  const m = migrateRows(rows, positions);
+  eq('both cards keep their ids when IBKR holds 2 of the shared leg', [Object.keys(m.notes.groups), m.report.length], [['ZZJ-a', 'ZZJ-b'], 0]);
+  eq('and the book builds both', buildBook({ positions, notes: m.notes }).rows.map(r => [r.id, r.derived.qty]), [['ZZJ-a', 1], ['ZZJ-b', 1]]);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

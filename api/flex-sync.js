@@ -50,7 +50,9 @@ async function recordFailure(error) {
 async function shadowBook({ rows, statement, xml, asOf, write }) {
   let notes = await kvGetJson(BOOK2_NOTES_KEY).catch(() => null);
   let migrated = null;
-  if (!notes?.groups) { const m = migrateRows(rows, statement.positions); notes = m.notes; migrated = m.counts; }
+  // Migrated again only while nothing in the notes is Stu's own (no edits yet).
+  const stale = notes?.groups && notes.v !== NOTES_VERSION && !(notes.edits || []).length;
+  if (!notes?.groups || stale) { const m = migrateRows(rows, statement.positions); notes = m.notes; migrated = m.counts; }
   let trades = [];
   try { trades = parseTrades(xml); } catch { /* grouping falls back to day and size */ }
   const b = buildBook({ positions: statement.positions, notes, trades, asOf });
@@ -73,7 +75,7 @@ const SYNC_BUDGET_MS = 50000;
 import { derivePosition, splitIntoTrades } from '../lib/positions.js';
 import { parseOptionEae, eaeSectionPresent } from '../lib/optionExpiry.js';
 import { optionPlans, positionsByContract, costsByContract, planLine, planFix, autoApplies, onlyExpiries, applyPlans, ledgerWindow, sameTradeCards, sameTradeLine, rolledContracts, coveredBy, entrylessCards, entrylessLine } from '../lib/optionLedger.js';
-import { buildBook, migrateRows, compareBooks, BOOK2_NOTES_KEY, BOOK2_SHADOW_KEY } from '../lib/bookEngine.js';
+import { buildBook, migrateRows, compareBooks, BOOK2_NOTES_KEY, BOOK2_SHADOW_KEY, NOTES_VERSION } from '../lib/bookEngine.js';
 import { bookContracts } from '../lib/ibkrPositions.js';
 import { flexFailureKind } from '../lib/flexStatus.js';
 import { parseTrades, tradeSections, planTrades, applyPlan, verify, planTouches, summariseTrades, unrecordedTrades, dropCreatedAdds, partialBatch } from '../lib/flexTrades.js';
