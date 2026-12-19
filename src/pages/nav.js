@@ -1,55 +1,47 @@
 // src/pages/nav.js — the dashboard's pages, in nav order.
 //
-// ONE ROW OF PAGES (7 Nov 2026). The nav used to be four groups (Markets / Tickers / Book / Plan)
-// with a second row of tabs under each, and Data health off to the side behind a status dot. Two
-// clicks to reach most views, and the groups mixed things you read every morning with research you
-// open once a week. Now each page is one job, in the order a day runs:
+// FIVE PAGES (revamp Phase 3, 19 Dec 2026). Nine pages had grown one feature at a time. A desk
+// screen answers three questions in order: what needs me, what is my risk, what is the market
+// doing. So:
 //
-//   Today → Markets → Gamma → Ticker → Book → Risk & Plan → Rules & Alerts → Research → Ops
+//   Today → Markets → Book → Research → Ops
 //
-// A page with one view has no second row; a page with several (Markets, Risk & Plan, Research)
-// shows its views underneath. Every view keeps its id, so the Go bar (lib/goCommands.js), the error
-// boundary and any saved link still land where they did. Rules & Alerts (build step 5) sits between
-// Risk & Plan and Research: every rule and every alert, from the one alert module (lib/alerts.js).
+// Markets holds every read of the market (state, drivers, ratios, gamma, one ticker, the calendar).
+// Book holds everything about the positions (the console, the new blotter, plan, hedges, income,
+// performance). Rules & Alerts moved to Ops beside data health; each position's own rules live in
+// its drawer on the Book blotter. Every view keeps its id, so the Go bar (lib/goCommands.js), the
+// error boundary and any saved link still land where they did.
 //
 // `dot: true` marks the page whose pill carries the data-health dot (green / amber / red).
 export const PAGES = Object.freeze([
   { id: "today",    label: "Today",       title: "Daily Overview: the day's read across regions", tabs: [
     { id: "global",    label: "🌏 Daily Overview" },
   ] },
-  { id: "markets",  label: "Markets",     title: "The measured state, its drivers, ratios and the calendar", tabs: [
+  { id: "markets",  label: "Markets",     title: "The market: state, drivers, ratios, gamma, one ticker, the calendar", tabs: [
     { id: "state",     label: "🧭 State"    },
     { id: "drivers",   label: "📈 Drivers"  },
     { id: "ratios",    label: "⚖️ Ratios"   },
+    { id: "gex",       label: "🌀 Gamma"    },
+    { id: "ticker",    label: "🔎 Ticker"   },
     { id: "calendar",  label: "📅 Calendar" },
   ] },
-  { id: "gamma",    label: "Gamma",       title: "Dealer gamma by underlying", tabs: [
-    { id: "gex",       label: "🌀 Gamma" },
-  ] },
-  { id: "ticker",   label: "Ticker",      title: "One name: its page", tabs: [
-    { id: "ticker",    label: "🔎 Ticker" },
-  ] },
-  { id: "book",     label: "Book",        title: "The console: positions, fills, cards", tabs: [
+  { id: "book",     label: "Book",        title: "The book: positions, plan, hedges, income and performance", tabs: [
     { id: "console",   label: "🎚️ Console" },
-    { id: "performance", label: "📊 Performance" },
     { id: "blotter",   label: "🧾 Blotter (preview)" },
-  ] },
-  { id: "risk",     label: "Risk & Plan", title: "Posture by regime, hedges and income", tabs: [
     { id: "plan",      label: "🎯 Plan"   },
     { id: "insurance", label: "🛡️ Hedges" },
     { id: "income",    label: "💰 Income" },
     { id: "uae",       label: "🇦🇪 UAE income" },
-  ] },
-  { id: "alerts",   label: "Rules & Alerts", title: "Every rule, its state, and every alert sent", tabs: [
-    { id: "alerts",    label: "🔔 Rules & Alerts" },
+    { id: "performance", label: "📊 Performance" },
   ] },
   { id: "research", label: "Research",    title: "Smart Money (13F) and the paper trials", tabs: [
     { id: "street",    label: "🏦 Smart Money" },
     { id: "mls",       label: "🧪 Paper trial" },
     { id: "noiseband", label: "📈 Noise band" },
   ] },
-  { id: "ops",      label: "Ops",         title: "Data health and job health", dot: true, tabs: [
+  { id: "ops",      label: "Ops",         title: "Data health, job health, and every rule and alert", dot: true, tabs: [
     { id: "health",    label: "🩺 Data health" },
+    { id: "alerts",    label: "🔔 Rules & Alerts" },
   ] },
 ]);
 
