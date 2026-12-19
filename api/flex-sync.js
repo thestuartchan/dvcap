@@ -32,6 +32,40 @@ const SEEN_KEY = 'dvcap:flex:seen:v1';
 // reference and the URL — never the token, never in a response — and it expires on its own: IBKR
 // keeps a reference for minutes, not hours.
 const PENDING_KEY = 'dvcap:flex:pending:v1';
+
+// ── A REFUSED RUN, ON THE CONSOLE (lib/flexStatus.js) ── the last good note stays, with `failure`
+// beside it, so the line can say "failing since …" and what to do. Cleared by the next good run,
+// whose note is written fresh.
+async function recordFailure(error) {
+  const note = (await kvGetJson(FLEX_NOTE_KEY).catch(() => null)) || {};
+  const kind = flexFailureKind(error);
+  const since = note.failure?.kind === kind ? (note.failure.since || note.failure.at) : new Date().toISOString();
+  await kvSetJson(FLEX_NOTE_KEY, { ...note, failure: { at: new Date().toISOString(), since, kind, error: String(error || '').slice(0, 160) } });
+}
+
+// ── BOOK V2 IN SHADOW (lib/bookEngine.js) ──
+// The first run migrates the old book's open rows onto contract ids (ids and notes kept); after
+// that the saved groups are the notes. Proposed groups are saved as soon as they are seen, so a
+// spread keeps its shape when a leg is later rolled. Writes its own two keys and nothing else.
+async function shadowBook({ rows, statement, xml, asOf, write }) {
+  let notes = await kvGetJson(BOOK2_NOTES_KEY).catch(() => null);
+  let migrated = null;
+  if (!notes?.groups) { const m = migrateRows(rows, statement.positions); notes = m.notes; migrated = m.counts; }
+  let trades = [];
+  try { trades = parseTrades(xml); } catch { /* grouping falls back to day and size */ }
+  const b = buildBook({ positions: statement.positions, notes, trades, asOf });
+  for (const p of b.proposals) if (!notes.groups[p.id]) notes.groups[p.id] = { legs: p.legs, auto: true, how: p.how, proposedAt: asOf };
+  const cmp = compareBooks(rows, b.rows, bookContracts);
+  const kinds = {};
+  for (const f of b.findings) kinds[f.kind] = (kinds[f.kind] || 0) + 1;
+  const summary = { asOf, rows: b.counts.rows, saved: b.counts.saved, proposed: b.counts.proposed, findings: kinds,
+    oldBookDiffers: cmp.differ, ...(migrated ? { migrated } : {}) };
+  if (write) {
+    await kvSetJson(BOOK2_NOTES_KEY, notes);
+    await kvSetJson(BOOK2_SHADOW_KEY, { at: new Date().toISOString(), asOf, summary, rows: b.rows, findings: b.findings, oldBook: cmp.diffs });
+  }
+  return { summary };
+}
 const PENDING_TTL_S = 15 * 60;
 // The function has 60 seconds (vercel.json). The ranged exit read gets what the day's statement
 // left of this, so the call returns — and says "still reading" — instead of being cut off.
@@ -39,6 +73,9 @@ const SYNC_BUDGET_MS = 50000;
 import { derivePosition, splitIntoTrades } from '../lib/positions.js';
 import { parseOptionEae, eaeSectionPresent } from '../lib/optionExpiry.js';
 import { optionPlans, positionsByContract, costsByContract, planLine, planFix, autoApplies, onlyExpiries, applyPlans, ledgerWindow, sameTradeCards, sameTradeLine, rolledContracts, coveredBy, entrylessCards, entrylessLine } from '../lib/optionLedger.js';
+import { buildBook, migrateRows, compareBooks, BOOK2_NOTES_KEY, BOOK2_SHADOW_KEY } from '../lib/bookEngine.js';
+import { bookContracts } from '../lib/ibkrPositions.js';
+import { flexFailureKind } from '../lib/flexStatus.js';
 import { parseTrades, tradeSections, planTrades, applyPlan, verify, planTouches, summariseTrades, unrecordedTrades, dropCreatedAdds, partialBatch } from '../lib/flexTrades.js';
 import { fetchStatement, reconcile, summarise, summariseActionable, signatureOf, planAck, reconcilingFill, flexEnv, perfQueryId, perfFallbackQueryId, flexConfigured, isoDate, optionFindings, addLabel, cashBookOf, optionMarksOf, classOf, optionContractOf } from '../lib/flex.js';
 import { post, webhookFromEnv, privateWebhookFromEnv } from '../lib/discord.js';
@@ -118,7 +155,12 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
   } catch { /* the next call simply starts fresh */ }
   // `retryable` tells the workflow (and the console's Re-check) to try again in a minute rather than
   // give up for the day. `pending` itself never leaves the server.
-  if (!got.ok) return { ok: false, error: got.error, retryable: !!got.retryable };
+  if (!got.ok) {
+    // A scheduled run that IBKR refused says so on the console (lib/flexStatus.js) instead of
+    // leaving the last good note up. A retryable wait (statement still building) is not a failure.
+    if (apply && !got.retryable) await recordFailure(got.error).catch(() => {});
+    return { ok: false, error: got.error, retryable: !!got.retryable };
+  }
 
   const stored = await kvGetJson(CONSOLE_KEY);
   // One card, one id — renamed exactly as the console renames them on load (lib/rowIds.js), so the
@@ -134,6 +176,12 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
   const withDerived = rows.map(r => ({ ...r, derived: derivePosition(r.fills || [], { multiplier: r.multiplier, side: r.side }) }));
 
   const asOf = isoDate(got.statement.toDate);
+  // ── BOOK V2, IN SHADOW (lib/bookEngine.js) ── the book rebuilt from IBKR's positions and the saved
+  // groups, beside the old one. Writes only its own keys, and only on a scheduled run; the console
+  // is untouched. Counts in this answer, never a position.
+  let book2 = null;
+  try { book2 = await shadowBook({ rows: withDerived, statement: got.statement, xml: got.xml, asOf, write: apply }); }
+  catch { book2 = { summary: { why: 'the shadow book could not be built' } }; }
   // ── THE BOOK'S NAV HISTORY (lib/performanceStore.js) ── every statement read adds its days and its
   // deposits/withdrawals. Private: counts only in this answer, never a figure.
   let perfStored;
@@ -189,6 +237,7 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
     asOf,
     applied: false,
     positions: got.statement.positions.length,
+    book2: book2?.summary ?? null,
     summary: summarise(rec),
     agree: rec.agree,
     differs: rec.differs,
@@ -381,6 +430,10 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
   const noteOf = () => ({
     at: new Date().toISOString(),
     asOf,
+    // The token's expiry, when Stu has written it down (lib/flexStatus.js warns 14 days ahead).
+    tokenExpires: String(process.env.IBKR_FLEX_TOKEN_EXPIRES || '').trim() || null,
+    // Book v2 in shadow (lib/bookEngine.js): counts only.
+    book2: book2 ? book2.summary : null,
     // The broker's NLV and its date, or why there is none (lib/flex.js navOf). This note is read
     // only by the signed-in console, which offers it for Settings › Account equity; it never goes
     // to the channel.
