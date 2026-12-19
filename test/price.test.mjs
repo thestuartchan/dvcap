@@ -7,7 +7,7 @@
 // The case that surfaced it: MJY micro yen futures print 0.00641 and were stored as 0.01. The
 // console then reported two buy zones at 0.006452 and 0.00629 as 35.48% and 37.1% below the last
 // price. They are 0.7% and 1.9% away.
-import { roundQuote, fmtPrice, distinctlyShown, STORE_SIG, DISPLAY_SIG, MIN_DP, CRYPTO_MAX_DP } from '../lib/price.js';
+import { roundQuote, fmtPrice, distinctlyShown, STORE_SIG, DISPLAY_SIG, MIN_DP, CRYPTO_MAX_DP, majorUnit } from '../lib/price.js';
 import { distancePct, levelHit } from '../lib/positions.js';
 import { sizeSuggestion } from '../lib/sizing.js';
 
@@ -178,6 +178,12 @@ for (const v of [0.0064105, 0.006452, 0.00629, 149.375, 0.5])
   eq('the boundary belongs to the branch below it', fmtPrice(0.995, { maxDp: 4 }), '0.995');
   eq('and a unit exactly takes the branch above', fmtPrice(1, { maxDp: 4 }), '1.00');
 }
+
+// ── minor-unit quotes: a London share in pence is pounds on the book ──
+eq('GBp is pounds', majorUnit(12750, 'GBp'), { price: 127.5, currency: 'GBP', scaled: true });
+eq('ZAc and ILA too', [majorUnit(5000, 'ZAc').currency, majorUnit(5000, 'ILA').price], ['ZAR', 50]);
+eq('a pound quote is left alone', majorUnit(127.5, 'GBP'), { price: 127.5, currency: 'GBP', scaled: false });
+eq('no currency is left alone', majorUnit(10, null), { price: 10, currency: null, scaled: false });
 
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);

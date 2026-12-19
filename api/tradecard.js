@@ -13,6 +13,7 @@
 // lib/tradecard.js from a whitelisted projection of a row, so a size or a dollar figure cannot
 // reach Discord even by accident. See the header of that file.
 
+import { BOOK2_SHADOW_KEY } from '../lib/bookEngine.js';
 import { performanceSummary } from '../lib/performanceStore.js';
 import { holdingsNews } from '../lib/uaeAnnouncements.js';
 import { normalizeRows } from '../lib/rowRepairs.js';
@@ -679,9 +680,10 @@ export async function serveBookMcp(req, res, { env = process.env, snap = snapsho
 // What get_positions carries beside the book: today's not-yet-booked fills and the Desk rule states.
 async function readBookExtras() {
   if (!kvConfigured()) return {};
-  const [sameDay, checks, performance, news, ibkr, plansDoc] = await Promise.all([kvGetJson(TC_TODAY_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null),
-    performanceSummary().catch(() => null), holdingsNews().catch(() => null), kvGetJson(IBKR_POSITIONS_KEY).catch(() => null), kvGetJson(PLANS_KEY).catch(() => null)]);
-  return { sameDay, checks: checksView(checks), performance, holdingsNews: news, ibkr, plans: plansDoc?.plans || null };
+  const [sameDay, checks, performance, news, ibkr, plansDoc, book2] = await Promise.all([kvGetJson(TC_TODAY_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null),
+    performanceSummary().catch(() => null), holdingsNews().catch(() => null), kvGetJson(IBKR_POSITIONS_KEY).catch(() => null), kvGetJson(PLANS_KEY).catch(() => null),
+    kvGetJson(BOOK2_SHADOW_KEY).catch(() => null)]);
+  return { sameDay, checks: checksView(checks), performance, holdingsNews: news, ibkr, plans: plansDoc?.plans || null, book2 };
 }
 // IBKR's live positions from the routine (lib/ibkrPositions.js). The one before is kept beside it:
 // what moved between the two is what IBKR filled in between. An older snapshot never replaces a newer.
