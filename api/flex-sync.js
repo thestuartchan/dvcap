@@ -62,6 +62,7 @@ import { parseTradeConfirms, tcSections } from '../lib/flexTrades.js';
 import { adoptProvisional, tcQueryId, TC_QUERY_ENV, TC_WAITS_MS, SYNC_NOW_MIN_INTERVAL_S, skipOnSameDay, syncNowLine, recordLag, lagText, todayNet, TC_TODAY_KEY, TC_TODAY_TTL_S, SAME_DAY_PEEK_MIN_INTERVAL_S } from '../lib/sameDayFills.js';
 import { isCashEquivalent } from '../lib/cashEquivalents.js';
 import { hasSessionCookie, hasJournalReadKey } from '../lib/apiauth.js';
+import { pcceRoute } from '../lib/putCallTv.js';
 import { saveIsmCalendar } from '../lib/ismCalendar.js';
 import { privatePostRoute } from '../lib/privatePost.js';
 import { etfFlowsRoute } from '../lib/etfFlows.js';
@@ -740,6 +741,8 @@ export default async function handler(req, res) {
   if (String(req.query?.uw ?? '') === 'hist') return uwHistoryRoute(req, res);
   // ── ?headlines=weekend — the Global Macro weekend edition's headlines, from the Sunday task (lib/weekendHeadlines.js) ──
   if (String(req.query?.headlines ?? '') === 'weekend') return headlinesRoute(req, res);
+  // ── ?pcce=tv — Cboe's equity put/call via TradingView (USI:PCCE), pushed by a scheduled task (lib/putCallTv.js) ──
+  if (String(req.query?.pcce ?? '') === 'tv') return pcceRoute(req, res);
   if (String(req.query?.journal ?? '') === '1') {
     res.setHeader('Cache-Control', 'private, no-store');
     if (!(hasJournalReadKey(req) || await hasSessionCookie(req))) { res.status(401).json({ ok: false, error: 'unauthorised' }); return; }
