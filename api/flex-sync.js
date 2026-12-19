@@ -76,7 +76,10 @@ import { derivePosition, splitIntoTrades } from '../lib/positions.js';
 import { parseOptionEae, eaeSectionPresent } from '../lib/optionExpiry.js';
 import { optionPlans, positionsByContract, costsByContract, planLine, planFix, autoApplies, onlyExpiries, applyPlans, ledgerWindow, sameTradeCards, sameTradeLine, rolledContracts, coveredBy, entrylessCards, entrylessLine } from '../lib/optionLedger.js';
 import { buildBook, migrateRows, compareBooks, BOOK2_NOTES_KEY, BOOK2_SHADOW_KEY, NOTES_VERSION } from '../lib/bookEngine.js';
-import { bookContracts } from '../lib/ibkrPositions.js';
+import { bookContracts, IBKR_POSITIONS_KEY } from '../lib/ibkrPositions.js';
+import { blotterView } from '../lib/bookBlotter.js';
+import { book2View } from '../lib/bookMcp.js';
+import { DESK_CHECKS_KEY, checksView } from '../lib/deskRules.js';
 import { flexFailureKind } from '../lib/flexStatus.js';
 import { parseTrades, tradeSections, planTrades, applyPlan, verify, planTouches, summariseTrades, unrecordedTrades, dropCreatedAdds, partialBatch } from '../lib/flexTrades.js';
 import { fetchStatement, reconcile, summarise, summariseActionable, signatureOf, planAck, reconcilingFill, flexEnv, perfQueryId, perfFallbackQueryId, flexConfigured, isoDate, optionFindings, addLabel, cashBookOf, optionMarksOf, classOf, optionContractOf } from '../lib/flex.js';
@@ -842,6 +845,16 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: b.ok, step: navDue ? 'nav' : 'sleeves', ...(fellBack ? { query: 'daily (performance query: 1003)' } : {}), state: b.state ?? null, from: b.from ?? null, to: b.to ?? null, month: b.month ?? null,
         days: b.days ?? null, instruments: b.instruments ?? null, why: b.why ?? null, retryable: b.state === 'pending' });
     } catch { console.error('performance route failed'); return res.status(200).json({ ok: false, why: 'performance unavailable' }); }
+  }
+  // ?book2=1 — the Book page's blotter and inbox from Book v2's rows (lib/bookBlotter.js). The
+  // console's own session (or the service key); private: positions, never cached.
+  if (String(req.query?.book2 ?? '') === '1') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const [shadow, checks, ibkr] = await Promise.all([kvGetJson(BOOK2_SHADOW_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null), kvGetJson(IBKR_POSITIONS_KEY).catch(() => null)]);
+      const live = shadow ? book2View(shadow, ibkr, new Date().toISOString())?.recon || null : null;
+      return res.status(200).json({ ...blotterView(shadow, { checks: checksView(checks), recon: live }), live: live ? { at: live.at, ok: live.ok, cashEquivalents: live.cashEquivalents || [] } : null });
+    } catch { console.error('book2 view failed'); return res.status(200).json({ ok: false, why: 'the new book could not be read' }); }
   }
   if (String(req.query?.tcpeek ?? '') === '1') {
     res.setHeader('Cache-Control', 'private, no-store');

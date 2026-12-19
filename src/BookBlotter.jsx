@@ -1,0 +1,140 @@
+// src/BookBlotter.jsx — the Book page's blotter, preview (revamp Phase 2, 19 Dec 2026).
+// One table of positions from Book v2 (lib/bookEngine.js: IBKR's quantities and close marks), the
+// short list of what needs Stu, and a drawer per position. Read-only while the old console stays
+// the book of record. Private: /api/flex-sync?book2=1, the console's signed-in session.
+import { useEffect, useMemo, useState } from "react";
+import { C, alpha } from "./theme.js";
+import { Card, SLabel } from "./ui.jsx";
+
+const LBL = { fontSize: 10.5, fontWeight: 800, color: C.lbl, textTransform: "uppercase", letterSpacing: 0.4 };
+const num = (x, d = 2) => (x == null || !Number.isFinite(x) ? "—" : x.toLocaleString("en-US", { maximumFractionDigits: d }));
+const money = (x) => (x == null ? "—" : `${x < 0 ? "−" : "+"}${Math.abs(Math.round(x)).toLocaleString("en-US")}`);
+const pct = (x) => (x == null ? "—" : `${x < 0 ? "−" : "+"}${Math.abs(x).toFixed(1)}%`);
+const toneColor = (t) => (t === "alert" ? C.red : t === "warn" ? C.amber : C.mid);
+const GROUP_BY = [["group", "Type"], ["symbol", "Underlying"], ["expiry", "Expiry"]];
+
+function Inbox({ items, onPick }) {
+  return (
+    <Card>
+      <SLabel>Needs you · {items.length}</SLabel>
+      {!items.length && <div style={{ color: C.muted, fontSize: 13 }}>Nothing waiting.</div>}
+      {items.map((i, n) => (
+        <div key={n} style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", gap: 10, padding: "7px 0", borderTop: n ? "1px solid " + C.bdr : "none", alignItems: "start", cursor: i.id ? "pointer" : "default" }}
+          onClick={() => i.id && onPick(i.id)}>
+          <span style={{ fontSize: 11.5, fontWeight: 800, padding: "1px 7px", borderRadius: 6, color: toneColor(i.tone), background: alpha(toneColor(i.tone), 0x18), whiteSpace: "nowrap" }}>{i.tag}</span>
+          <span style={{ fontSize: 13, color: C.text }}>{i.text}</span>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+function Drawer({ row }) {
+  if (!row) return null;
+  const rows = [
+    ["Side", `${row.side} ${num(row.qty, 4)}`],
+    ["Entry", `${num(row.avg, 4)} ${row.currency} · IBKR average cost`],
+    ["Mark", `${num(row.mark, 4)} · IBKR close ${row.markAsOf || ""}`],
+    ["P&L", `${money(row.pnl)} ${row.currency} (${pct(row.pnlPct)})`],
+    ["Opened", row.opened || "—"],
+    ["Hard date", row.hardDate || "—"],
+    ["Source", row.origin === "auto" ? "grouped from one IBKR order" : row.origin === "new" ? "new at IBKR" : "carried from the old book"],
+  ];
+  return (
+    <Card>
+      <div style={{ fontSize: 17, fontWeight: 800, color: C.text, marginBottom: 8 }}>{row.label}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "6.5em minmax(0,1fr)", columnGap: 10, rowGap: 4, fontSize: 13 }}>
+        {rows.map(([k, v]) => [<div key={k} style={LBL}>{k}</div>, <div key={k + "v"} style={{ color: C.text }}>{v}</div>])}
+      </div>
+      {row.legs.length > 0 && (
+        <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8 }}>
+          <div style={LBL}>Legs</div>
+          {row.legs.map((l, i) => <div key={i} style={{ fontSize: 13, color: C.mid }}>{l.side} {l.ratio}× {l.expiry} {l.strike}{l.right}</div>)}
+        </div>
+      )}
+      <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8 }}>
+        <div style={LBL}>Rules · {row.rules.total}</div>
+        {!row.rules.total && <div style={{ fontSize: 13, color: C.muted }}>None on the Desk.</div>}
+        {row.rules.list.map(r => (
+          <div key={r.id} style={{ fontSize: 13, color: r.state === "hit" ? C.red : r.state === "due" || r.state === "near" ? C.amber : C.mid }}>{r.id}: {r.state} · {r.note}</div>
+        ))}
+      </div>
+      {row.thesis && <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, fontSize: 13, color: C.mid }}><div style={LBL}>Thesis</div>{row.thesis}</div>}
+    </Card>
+  );
+}
+
+export function BookBlotter() {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState(null);
+  const [by, setBy] = useState("group");
+  const [pick, setPick] = useState(null);
+  useEffect(() => {
+    fetch("/api/flex-sync?book2=1", { credentials: "include" }).then(r => r.json())
+      .then(j => (j && "ok" in j ? setD(j) : setErr(j?.why || j?.error || "no answer")))
+      .catch(e => setErr(String(e.message || e)));
+  }, []);
+  const grouped = useMemo(() => {
+    const m = new Map();
+    for (const r of d?.rows || []) {
+      const k = (by === "expiry" ? r.expiry || "No expiry" : r[by]) || "Other";
+      m.set(k, [...(m.get(k) || []), r]);
+    }
+    return [...m.entries()].sort(([a], [b]) => String(a).localeCompare(String(b)));
+  }, [d, by]);
+  const title = "Blotter · preview of the new book";
+  if (err) return <Card><SLabel>{title}</SLabel><div style={{ color: C.amber, fontWeight: 700, fontSize: 12.5 }}>Could not load: {err}</div></Card>;
+  if (!d) return <Card><SLabel>{title}</SLabel><div style={{ color: C.muted, fontSize: 12.5 }}>Loading…</div></Card>;
+  if (!d.ok) return <Card><SLabel>{title}</SLabel><div style={{ color: C.mid, fontSize: 12.5 }}>{d.why}</div></Card>;
+  const row = (d.rows || []).find(r => r.id === pick) || d.rows[0] || null;
+  const th = { ...LBL, textAlign: "left", padding: "4px 8px", whiteSpace: "nowrap" };
+  const td = { padding: "6px 8px", fontSize: 13, color: C.text, borderTop: "1px solid " + C.bdr, whiteSpace: "nowrap" };
+  const tdn = { ...td, textAlign: "right", fontVariantNumeric: "tabular-nums" };
+  return (
+    <div style={{ display: "grid", gap: 14 }}>
+      <Card>
+        <SLabel>{title}</SLabel>
+        <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", columnGap: 12, rowGap: 3, fontSize: 12.5 }}>
+          <div style={LBL}>Positions</div><div style={{ color: C.mid }}>{d.counts.rows} from IBKR's statement of {d.asOf}</div>
+          <div style={LBL}>Marks</div><div style={{ color: C.mid }}>IBKR close of {d.asOf}; live marks come with the switch-over</div>
+          <div style={LBL}>vs IBKR live</div><div style={{ color: d.live?.ok ? C.green : C.amber }}>{d.live ? (d.live.ok ? "in step" : "differs: see Needs you") : "no live snapshot yet"}{d.live?.cashEquivalents?.length ? ` · ${d.live.cashEquivalents.join(", ")} in cash` : ""}</div>
+          <div style={LBL}>Book of record</div><div style={{ color: C.mid }}>the Console, until the switch-over</div>
+        </div>
+      </Card>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: 14, alignItems: "start" }}>
+        <Inbox items={d.inbox || []} onPick={setPick} />
+        <Drawer row={row} />
+      </div>
+      <Card>
+        <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <span style={LBL}>Group by</span>
+          {GROUP_BY.map(([k, l]) => (
+            <button key={k} id={`blotter-by-${k}`} onClick={() => setBy(k)}
+              style={{ fontSize: 12.5, fontWeight: 700, padding: "5px 10px", borderRadius: 8, cursor: "pointer", border: "1.5px solid " + C.bdr, background: by === k ? C.text : "transparent", color: by === k ? C.surf : C.text }}>{l}</button>
+          ))}
+        </div>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ borderCollapse: "collapse", width: "100%" }}>
+            <thead><tr><th style={th}>Position</th><th style={{ ...th, textAlign: "right" }}>Qty</th><th style={{ ...th, textAlign: "right" }}>Entry</th><th style={{ ...th, textAlign: "right" }}>Mark</th><th style={{ ...th, textAlign: "right" }}>P&amp;L</th><th style={{ ...th, textAlign: "right" }}>%</th><th style={th}>Rules</th></tr></thead>
+            <tbody>
+              {grouped.map(([g, rs]) => [
+                <tr key={"g" + g}><td colSpan={7} style={{ ...td, ...LBL, background: alpha(C.bdr, 0x40) }}>{g} · {rs.length}</td></tr>,
+                ...rs.map(r => (
+                  <tr key={r.id} onClick={() => setPick(r.id)} style={{ cursor: "pointer", background: row?.id === r.id ? alpha(C.blue, 0x12) : "transparent" }}>
+                    <td style={td}>{r.label}{r.side === "short" ? " · short" : ""}</td>
+                    <td style={tdn}>{num(r.qty, 4)}</td>
+                    <td style={tdn}>{num(r.avg, 4)}</td>
+                    <td style={tdn}>{num(r.mark, 4)}</td>
+                    <td style={{ ...tdn, color: r.pnl == null ? C.muted : r.pnl >= 0 ? C.green : C.red }}>{money(r.pnl)} {r.currency !== "USD" ? r.currency : ""}</td>
+                    <td style={{ ...tdn, color: r.pnlPct == null ? C.muted : r.pnlPct >= 0 ? C.green : C.red }}>{pct(r.pnlPct)}</td>
+                    <td style={{ ...td, color: r.rules.hit ? C.red : r.rules.due ? C.amber : C.muted }}>{r.rules.total ? `${r.rules.hit ? r.rules.hit + " hit" : r.rules.due ? r.rules.due + " due" : "ok"} · ${r.rules.total}` : "—"}</td>
+                  </tr>
+                )),
+              ])}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+}

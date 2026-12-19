@@ -5,8 +5,8 @@ import { bookContracts } from '../lib/ibkrPositions.js';
 let pass = 0, fail = 0;
 const eq = (n, g, w) => { const ok = JSON.stringify(g) === JSON.stringify(w); console.log(`${ok ? '✅' : '❌'} ${n}` + (ok ? '' : `  got ${JSON.stringify(g)} want ${JSON.stringify(w)}`)); ok ? pass++ : fail++; };
 
-const opt = (conid, root, putCall, strike, qty, cost, { expiry = '20270319', openDate = '2026-12-01' } = {}) =>
-  ({ conid, symbol: `${root} ${expiry} ${strike}${putCall}`, root, assetCategory: 'OPT', currency: 'USD', qty, multiplier: 100,
+const opt = (conid, root, putCall, strike, qty, cost, { expiry = '20270319', openDate = '2026-12-01', mark = null } = {}) =>
+  ({ markPrice: mark, conid, symbol: `${root} ${expiry} ${strike}${putCall}`, root, assetCategory: 'OPT', currency: 'USD', qty, multiplier: 100,
      costBasisPrice: cost, openDate, expiry, strike, putCall });
 const stk = (conid, root, qty, cost, { currency = 'USD', openDate = '2026-11-02' } = {}) =>
   ({ conid, symbol: root, root, assetCategory: 'STK', currency, qty, multiplier: 1, costBasisPrice: cost, openDate });
@@ -111,6 +111,16 @@ const byId = (b, id) => b.rows.find(r => r.id === id);
   const m = migrateRows(rows, positions);
   eq('both cards keep their ids when IBKR holds 2 of the shared leg', [Object.keys(m.notes.groups), m.report.length], [['ZZJ-a', 'ZZJ-b'], 0]);
   eq('and the book builds both', buildBook({ positions, notes: m.notes }).rows.map(r => [r.id, r.derived.qty]), [['ZZJ-a', 1], ['ZZJ-b', 1]]);
+}
+
+// ── IBKR's close mark, in the row's own terms ──
+{
+  const debit = buildBook({ positions: [opt('101', 'ZZM', 'P', 100, 1, 6, { mark: 9 }), opt('102', 'ZZM', 'P', 90, -1, 2, { mark: 3 })] }).rows[0];
+  const credit = buildBook({ positions: [opt('103', 'ZZM', 'C', 100, -1, 6, { mark: 4, openDate: '2026-12-02' }), opt('104', 'ZZM', 'C', 110, 1, 2, { mark: 1, openDate: '2026-12-02' })] }).rows[0];
+  const share = buildBook({ positions: [{ ...stk('105', 'ZZM', 10, 50), markPrice: 55 }], asOf: '2026-12-18' }).rows[0];
+  eq('a debit spread marks at the legs netted', [debit.fills[0].price, debit.mark], [4, 6]);
+  eq('a credit spread marks at the cost to buy it back', [credit.side, credit.fills[0].price, credit.mark], ['short', 4, 3]);
+  eq('a share marks at its close, dated', [share.mark, share.markAsOf], [55, '2026-12-18']);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
