@@ -39,7 +39,7 @@ export function PerformancePanel() {
       {[
         ["History", q.first ? `${q.first} → ${q.last} · ${q.days} NAV day${q.days === 1 ? "" : "s"}` : "none yet"],
         ["Gaps", q.missingDays ? `${q.missingDays} business day${q.missingDays === 1 ? "" : "s"} with no NAV row (latest ${q.missingSample?.join(", ")})` : "none"],
-        ["Flows", `${q.flows ?? 0} deposit/withdrawal${q.flows === 1 ? "" : "s"} recorded${q.cashSection === false ? " · Cash Transactions section missing" : ""}`],
+        ["Flows", `${q.flows ?? 0} deposit/withdrawal${q.flows === 1 ? "" : "s"} recorded${q.cashSection === false ? " · Cash Transactions section missing" : ""}${q.transfersSection === false ? " · Transfers section missing: money moved between accounts reads as return" : ""}`],
         ["IBKR check", q.ibkrMonths ? `${q.ibkrMonths} month${q.ibkrMonths === 1 ? "" : "s"} use IBKR's own return (Change in NAV)${q.rechained ? ` · ${q.rechained} jump day${q.rechained === 1 ? "" : "s"} re-chained to it` : ""}` : q.changeInNavSection === false ? "the Flex query has no Change in NAV section — tick it so each month is checked against IBKR's own return" : "read month by month after the NAV history is in"],
         ["Check", q.suspectDays?.length ? `${q.suspectDays.length} day${q.suspectDays.length === 1 ? "" : "s"} moved >20% with no flow: ${q.suspectDays.slice(-4).join(", ")}` : "no unexplained jumps"],
         ["Sleeves", q.mtmSection === false ? "the Flex query has no Mark-to-Market Performance Summary section — tick it to split P&L by sleeve" : q.mtmMonths ? `${q.mtmMonths} month${q.mtmMonths === 1 ? "" : "s"} read from IBKR's per-instrument P&L · Other = interest, dividends as cash, fees, FX, unmatched` : "read month by month after the NAV history is in"],
@@ -47,7 +47,7 @@ export function PerformancePanel() {
         ["Method", "time-weighted, daily, Modified Dietz · deposits and withdrawals taken out · dividends, interest and fees kept in"],
       ].map(([k, v]) => [
         <div key={k} style={{ ...LBL, paddingTop: 1 }}>{k}</div>,
-        <div key={k + "v"} style={{ color: (k === "Check" && q.suspectDays?.length) || (k === "Flows" && q.cashSection === false) || (k === "Sleeves" && q.mtmSection === false) ? C.amber : C.mid }}>{v}</div>,
+        <div key={k + "v"} style={{ color: (k === "Check" && q.suspectDays?.length) || (k === "Flows" && (q.cashSection === false || q.transfersSection === false)) || (k === "Sleeves" && q.mtmSection === false) ? C.amber : C.mid }}>{v}</div>,
       ])}
     </div>
   );
@@ -111,7 +111,7 @@ export function PerformancePanel() {
             <tbody>{[...(d.months || [])].reverse().map(r => (
               <tr key={r.month}>
                 <td style={{ ...td, textAlign: "left", fontWeight: 800 }}>{r.month}</td>
-                <td style={{ ...td, color: tone(r.book), fontWeight: 700 }} title={r.bookSource === "IBKR" ? `IBKR's own month return (daily chain ${pct(r.dailyBook)})` : "daily chain from the NAV history"}>{pct(r.book)}{r.bookSource === "IBKR" ? " ✓" : ""}</td>
+                <td style={{ ...td, color: tone(r.book), fontWeight: 700 }} title={r.bookSource === "IBKR" ? `IBKR's own month return${r.chainedAfter ? ` to ${r.ibkrTo}, then ${r.chainedAfter} day${r.chainedAfter === 1 ? "" : "s"} of the daily chain` : ""} (daily chain ${pct(r.dailyBook)})` : "daily chain from the NAV history"}>{pct(r.book)}{r.bookSource === "IBKR" ? " ✓" : ""}</td>
                 <td style={{ ...td, color: C.mid }}>{pct(r.spy)}</td>
                 <td style={{ ...td, color: tone(r.excess), fontWeight: 700 }}>{pct(r.excess)}</td>
                 <td style={{ ...td, color: r.flows ? C.text : C.muted }}>{r.flows ? usd(r.flows) : "—"}</td>
