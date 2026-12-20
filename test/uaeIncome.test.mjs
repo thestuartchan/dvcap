@@ -96,5 +96,18 @@ eq('dividend cash by symbol, local and base; withholding and summaries skipped',
   <CashTransaction type="Dividends" symbol="ZZZ" amount="90" currency="AED" levelOfDetail="SUMMARY" reportDate="20270105" />
   </CashTransactions>`), [{ id: 'd:5', date: '2027-01-05', symbol: 'ZZZ', currency: 'AED', amountLocal: 90, amount: 24.51 }]);
 
+// ── AN EXTRA PAYMENT IS NOT YIELD (20 Dec 2026) ──
+{
+  // An annual March payer that paid a one-off in November: the special is left out and shown.
+  const A = [['2022-03-31', 0.15], ['2023-03-31', 0.25], ['2024-04-30', 0.5], ['2025-03-31', 1.0], ['2026-03-31', 1.0], ['2026-11-13', 0.5]].map(([date, amount]) => ({ date, amount }));
+  const s = divStats(A, { today: '2026-12-20' });
+  eq('the November one-off is extra; trailing is the ordinary dividend', [s.ttm, s.ttmAll, s.extra], [1, 1.5, [{ date: '2026-11-13', amount: 0.5 }]]);
+  eq('…the rhythm stays annual and the next estimate follows March, not the one-off', [s.perYear, s.next.exDate, s.next.amount], [1, '2027-03-31', 1]);
+  eq('a steady semi-annual payer has nothing extra', divStats(DIVS, { today: '2026-12-02' }).extra, []);
+  eq('too little history to know the usual months: nothing called extra', divStats(A.slice(-3), { today: '2026-12-20' }).extra, []);
+  const row = incomeRow({ ...ITEM }, { yahoo: { divs: A, price: 14.5 }, today: '2026-12-20' });
+  eq('the row yields on the ordinary dividend and says what it left out', [row.yieldPct, !!row.extra, /10\.34%/.test(row.extraNote || '')], [6.9, true, true]);
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);

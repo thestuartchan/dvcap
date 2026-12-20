@@ -66,7 +66,7 @@ export function UaeIncomePanel() {
                   {r.manual && <div style={{ fontSize: 10.5, color: C.amber }}>{r.manual}</div>}
                 </td>
                 <td style={td}>{px(r.price)}</td>
-                <td style={td} title={r.historySource ? `from ${r.historySource}` : undefined}>{r.ttm == null ? "—" : (+r.ttm).toFixed(3)}{r.perYear ? <div style={{ fontSize: 10.5, color: C.muted }}>{r.perYear}×/yr</div> : null}</td>
+                <td style={td} title={r.historySource ? `from ${r.historySource}` : undefined}>{r.ttm == null ? "—" : (+r.ttm).toFixed(3)}{r.perYear ? <div style={{ fontSize: 10.5, color: C.muted }}>{r.perYear}×/yr</div> : null}{r.extra ? <div style={{ fontSize: 10.5, color: C.amber }} title={r.extraNote || undefined}>+{r.extra.map(x => (+x.amount).toFixed(3)).join(" +")} extra, left out</div> : null}</td>
                 <td style={{ ...td, color: vsBm(r.yieldPct), fontWeight: 700 }}>{pct(r.yieldPct)}</td>
                 <td style={{ ...td, color: C.mid }}>{pct(r.tvYieldPct)}</td>
                 <td style={{ ...td, color: C.mid }}>{r.growth3y == null ? "—" : `${(r.growth3y * 100).toFixed(1)}%`}</td>
