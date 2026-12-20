@@ -91,5 +91,41 @@ eq('FX conversion goes to the residual', sleeveOfRow(rowFor(mtm[7], ROWS), mtm[7
   eq('…and the connector trusts the year again', [perfSummary(out).reliable, perfSummary(out).ytd], [true, 0.0201]);
 }
 
+// ── A 1003 ON A PAST MONTH IS NOT FOREVER (20 Dec 2026) ──
+{
+  const today = '2026-12-21';
+  const cur = { '2026-12': { at: '2026-12-21T14:00:00Z' } };
+  const legacy = { months: { ...cur, '2026-10': { at: '2026-11-05T13:40:00Z', final: true, unavailable: true }, '2026-11': { final: true } } };
+  eq('a month given up before the count is asked again', nextMtmMonth(legacy, { start: '2026-10-01', today })?.month, '2026-10');
+  const once = { months: { ...cur, '2026-10': { at: '2026-12-21T13:40:00Z', final: false, unavailable: true, tries: 1 }, '2026-11': { final: true } } };
+  eq('…once a day, not every run', nextMtmMonth(once, { start: '2026-10-01', today }), null);
+  eq('…and again the next day', nextMtmMonth(once, { start: '2026-10-01', today: '2026-12-22' })?.month, '2026-12');
+  const done = { months: { ...cur, '2026-10': { at: '2026-12-18T13:40:00Z', final: true, unavailable: true, tries: 3 }, '2026-11': { final: true } } };
+  eq('after three refusals it is left to the daily chain', nextMtmMonth(done, { start: '2026-10-01', today }), null);
+}
+
+// ── IBKR'S OPEN-MONTH FIGURE RUNS TO ITS READ (20 Dec 2026) ──
+{
+  const { coveredTo, monthAudit } = await import('../lib/performanceStore.js');
+  eq('covered to: the stored range end, else the session before the read, a final month whole',
+    [coveredTo('2026-12', { to: '2026-12-10' }), coveredTo('2026-12', { at: '2026-12-16T13:40:00Z' }), coveredTo('2026-11', { final: true })], ['2026-12-10', '2026-12-15', '2026-11-30']);
+  // IBKR read the month to the 2nd (+10%); the book then fell 10% on the 3rd. The month is +(1.1×0.9 − 1).
+  const nav = [{ date: '2026-11-30', total: 1000 }, { date: '2026-12-01', total: 1050 }, { date: '2026-12-02', total: 1100 }, { date: '2026-12-03', total: 990 }];
+  const p = performance({ nav, flows: [], today: '2026-12-04' });
+  const out = attachSleeves(p, { nav, mtm: { months: { '2026-12': { at: '2026-12-03T13:40:00Z', to: '2026-12-02', cin: { twr: 0.1, flows: 0 } } } }, rows: [] });
+  const dec = out.months.find(m => m.month === '2026-12');
+  eq('the days after the read chain on from the daily NAV', [dec.book, dec.ibkrTo, dec.chainedAfter], [-0.01, '2026-12-02', 1]);
+  const stale = { months: { '2026-12': { at: '2026-12-03T13:40:00Z', to: '2026-12-02', cin: { twr: 0.1, flows: 0 } } } };
+  const a = monthAudit(p, { nav, mtm: stale }).find(x => x.month === '2026-12');
+  eq('the audit flags an IBKR figure far from the month NAV, and says how far it runs', [a.flags.some(f => /IBKR's figure and the month's NAV disagree/.test(f)), a.ibkrTo, a.ibkrRead], [true, '2026-12-02', 'read']);
+}
+
+// ── NO TRANSFERS SECTION: SAID ──
+{
+  const nav = [{ date: '2026-12-01', total: 1000 }, { date: '2026-12-02', total: 1010 }];
+  const p = performance({ nav, flows: [], today: '2026-12-03', sections: { nav: true, cash: true, transfers: false } });
+  eq('a query without Transfers is named on the quality line', [p.quality.transfersSection, /Transfers section/.test(p.quality.note || '')], [false, true]);
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);
