@@ -1,6 +1,6 @@
 {
  "_README": "Supplier, customer and competitor links read from each company's own latest annual report on EDGAR, plus its latest 10-Q when filed after it (scripts/supplychain-build.mjs; method in docs/supply-chain.md). Each link quotes the sentence and names the filing it came from. relation = what the counterparty is to the filer. named=false is an anonymised customer as the filing states it.",
- "_generated": "2026-12-13T19:30:57.247Z",
+ "_generated": "2026-12-20T10:25:05.901Z",
  "companies": {
   "AAPL": {
    "cik": 320193,
@@ -547,18 +547,12 @@
   "AVGO": {
    "cik": 1730168,
    "name": "Broadcom Inc.",
-   "asOf": "2026-09-10",
+   "asOf": "2026-12-16",
    "filing": {
     "form": "10-K",
-    "accession": "0001730168-25-000121",
-    "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016825000121/avgo-20251102.htm",
-    "date": "2025-12-18"
-   },
-   "quarter": {
-    "form": "10-Q",
-    "accession": "0001730168-26-000080",
-    "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000080/avgo-20260802.htm",
-    "date": "2026-09-10"
+    "accession": "0001730168-26-000094",
+    "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+    "date": "2026-12-16"
    },
    "links": [
     {
@@ -568,12 +562,12 @@
      "named": true,
      "share": null,
      "quote": "The majority of our front-end wafer manufacturing operations is outsourced to external foundries, including Taiwan Semiconductor Manufacturing Company Limited (\"TSMC\").",
-     "mentions": 4,
+     "mentions": 3,
      "filing": {
       "form": "10-K",
-      "accession": "0001730168-25-000121",
-      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016825000121/avgo-20251102.htm",
-      "date": "2025-12-18"
+      "accession": "0001730168-26-000094",
+      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+      "date": "2026-12-16"
      }
     },
     {
@@ -586,9 +580,9 @@
      "mentions": 1,
      "filing": {
       "form": "10-K",
-      "accession": "0001730168-25-000121",
-      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016825000121/avgo-20251102.htm",
-      "date": "2025-12-18"
+      "accession": "0001730168-26-000094",
+      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+      "date": "2026-12-16"
      }
     },
     {
@@ -601,9 +595,9 @@
      "mentions": 1,
      "filing": {
       "form": "10-K",
-      "accession": "0001730168-25-000121",
-      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016825000121/avgo-20251102.htm",
-      "date": "2025-12-18"
+      "accession": "0001730168-26-000094",
+      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+      "date": "2026-12-16"
      }
     },
     {
@@ -616,24 +610,9 @@
      "mentions": 1,
      "filing": {
       "form": "10-K",
-      "accession": "0001730168-25-000121",
-      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016825000121/avgo-20251102.htm",
-      "date": "2025-12-18"
-     }
-    },
-    {
-     "counterparty": null,
-     "label": "One customer",
-     "relation": "customer",
-     "named": false,
-     "share": 32,
-     "quote": "During fiscal years 2025, 2024 and 2023, one customer accounted for 32 %, 28 % and 21 % of our net revenue, respectively.",
-     "mentions": 1,
-     "filing": {
-      "form": "10-K",
-      "accession": "0001730168-25-000121",
-      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016825000121/avgo-20251102.htm",
-      "date": "2025-12-18"
+      "accession": "0001730168-26-000094",
+      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+      "date": "2026-12-16"
      }
     }
    ]
@@ -1026,123 +1005,27 @@
   "HPE": {
    "cik": 1645590,
    "name": "Hewlett Packard Enterprise Co",
-   "asOf": "2026-09-03",
+   "asOf": "2026-12-14",
    "filing": {
     "form": "10-K",
-    "accession": "0001645590-25-000130",
-    "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559025000130/hpe-20251031.htm",
-    "date": "2025-12-18"
-   },
-   "quarter": {
-    "form": "10-Q",
-    "accession": "0001645590-26-000080",
-    "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559026000080/hpe-20260731.htm",
-    "date": "2026-09-03"
+    "accession": "0001645590-26-000100",
+    "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559026000100/hpe-20261031.htm",
+    "date": "2026-12-14"
    },
    "links": [
-    {
-     "counterparty": "DELL",
-     "label": "Dell",
-     "relation": "competitor",
-     "named": true,
-     "share": null,
-     "quote": "Our primary competitors in data center infrastructure are technology vendors, such as Dell Technologies Inc., Super Micro Computer, Inc., Cisco Systems, Inc., and Lenovo Group Ltd.",
-     "mentions": 4,
-     "filing": {
-      "form": "10-K",
-      "accession": "0001645590-25-000130",
-      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559025000130/hpe-20251031.htm",
-      "date": "2025-12-18"
-     }
-    },
-    {
-     "counterparty": "SMCI",
-     "label": "Super Micro",
-     "relation": "competitor",
-     "named": true,
-     "share": null,
-     "quote": "Our primary competitors in data center infrastructure are technology vendors, such as Dell Technologies Inc., Super Micro Computer, Inc., Cisco Systems, Inc., and Lenovo Group Ltd.",
-     "mentions": 2,
-     "filing": {
-      "form": "10-K",
-      "accession": "0001645590-25-000130",
-      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559025000130/hpe-20251031.htm",
-      "date": "2025-12-18"
-     }
-    },
     {
      "counterparty": "CSCO",
      "label": "Cisco",
      "relation": "competitor",
      "named": true,
      "share": null,
-     "quote": "Our primary competitors in data center infrastructure are technology vendors, such as Dell Technologies Inc., Super Micro Computer, Inc., Cisco Systems, Inc., and Lenovo Group Ltd.",
-     "mentions": 4,
+     "quote": "Our primary competitors are technology vendors, such as Cisco Systems, Inc., Arista Networks Inc, Nokia Corporation, Huawei Technologies Co.",
+     "mentions": 3,
      "filing": {
       "form": "10-K",
-      "accession": "0001645590-25-000130",
-      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559025000130/hpe-20251031.htm",
-      "date": "2025-12-18"
-     }
-    },
-    {
-     "counterparty": "AVGO",
-     "label": "Broadcom",
-     "relation": "competitor",
-     "named": true,
-     "share": null,
-     "quote": "Our primary competitors are other infrastructure and cloud management software technology vendors, such as Broadcom, Cisco Systems Inc., Dell Technologies Inc., IBM, NetApp Inc., Nutanix, and Pure Storage and public cloud vendors like Amazon Web Services, Google Cloud, and Microsoft Azure.",
-     "mentions": 1,
-     "filing": {
-      "form": "10-K",
-      "accession": "0001645590-25-000130",
-      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559025000130/hpe-20251031.htm",
-      "date": "2025-12-18"
-     }
-    },
-    {
-     "counterparty": "MSFT",
-     "label": "Microsoft",
-     "relation": "competitor",
-     "named": true,
-     "share": null,
-     "quote": "Our primary competitors are other infrastructure and cloud management software technology vendors, such as Broadcom, Cisco Systems Inc., Dell Technologies Inc., IBM, NetApp Inc., Nutanix, and Pure Storage and public cloud vendors like Amazon Web Services, Google Cloud, and Microsoft Azure.",
-     "mentions": 1,
-     "filing": {
-      "form": "10-K",
-      "accession": "0001645590-25-000130",
-      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559025000130/hpe-20251031.htm",
-      "date": "2025-12-18"
-     }
-    },
-    {
-     "counterparty": "AMZN",
-     "label": "Amazon",
-     "relation": "competitor",
-     "named": true,
-     "share": null,
-     "quote": "Our primary competitors are other infrastructure and cloud management software technology vendors, such as Broadcom, Cisco Systems Inc., Dell Technologies Inc., IBM, NetApp Inc., Nutanix, and Pure Storage and public cloud vendors like Amazon Web Services, Google Cloud, and Microsoft Azure.",
-     "mentions": 1,
-     "filing": {
-      "form": "10-K",
-      "accession": "0001645590-25-000130",
-      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559025000130/hpe-20251031.htm",
-      "date": "2025-12-18"
-     }
-    },
-    {
-     "counterparty": "GOOGL",
-     "label": "Alphabet (Google)",
-     "relation": "competitor",
-     "named": true,
-     "share": null,
-     "quote": "Our primary competitors are other infrastructure and cloud management software technology vendors, such as Broadcom, Cisco Systems Inc., Dell Technologies Inc., IBM, NetApp Inc., Nutanix, and Pure Storage and public cloud vendors like Amazon Web Services, Google Cloud, and Microsoft Azure.",
-     "mentions": 1,
-     "filing": {
-      "form": "10-K",
-      "accession": "0001645590-25-000130",
-      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559025000130/hpe-20251031.htm",
-      "date": "2025-12-18"
+      "accession": "0001645590-26-000100",
+      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559026000100/hpe-20261031.htm",
+      "date": "2026-12-14"
      }
     },
     {
@@ -1155,9 +1038,99 @@
      "mentions": 1,
      "filing": {
       "form": "10-K",
-      "accession": "0001645590-25-000130",
-      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559025000130/hpe-20251031.htm",
-      "date": "2025-12-18"
+      "accession": "0001645590-26-000100",
+      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559026000100/hpe-20261031.htm",
+      "date": "2026-12-14"
+     }
+    },
+    {
+     "counterparty": "DELL",
+     "label": "Dell",
+     "relation": "competitor",
+     "named": true,
+     "share": null,
+     "quote": "The market for AI and enterprise data center infrastructure is characterized by data-intensive, high-performance supercomputing, analytics, and exascale compute solutions, which are characterized by rapid and ongoing technological innovation. • Our primary competitors in data center infrastructure are technology vendors, such as Dell Technologies Inc., Super Micro Computer, Inc., Cisco Systems, Inc., and Lenovo Group Ltd.",
+     "mentions": 3,
+     "filing": {
+      "form": "10-K",
+      "accession": "0001645590-26-000100",
+      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559026000100/hpe-20261031.htm",
+      "date": "2026-12-14"
+     }
+    },
+    {
+     "counterparty": "SMCI",
+     "label": "Super Micro",
+     "relation": "competitor",
+     "named": true,
+     "share": null,
+     "quote": "The market for AI and enterprise data center infrastructure is characterized by data-intensive, high-performance supercomputing, analytics, and exascale compute solutions, which are characterized by rapid and ongoing technological innovation. • Our primary competitors in data center infrastructure are technology vendors, such as Dell Technologies Inc., Super Micro Computer, Inc., Cisco Systems, Inc., and Lenovo Group Ltd.",
+     "mentions": 2,
+     "filing": {
+      "form": "10-K",
+      "accession": "0001645590-26-000100",
+      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559026000100/hpe-20261031.htm",
+      "date": "2026-12-14"
+     }
+    },
+    {
+     "counterparty": "AVGO",
+     "label": "Broadcom",
+     "relation": "competitor",
+     "named": true,
+     "share": null,
+     "quote": "Our primary competitors are other infrastructure and cloud management software technology vendors, such as Broadcom, Inc., Cisco Systems Inc., Dell Technologies Inc., IBM Corporation, NetApp Inc., Nutanix, Inc., and Pure Storage, Inc. and public cloud vendors like Amazon Web Services, Google Cloud, and Microsoft Azure.",
+     "mentions": 1,
+     "filing": {
+      "form": "10-K",
+      "accession": "0001645590-26-000100",
+      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559026000100/hpe-20261031.htm",
+      "date": "2026-12-14"
+     }
+    },
+    {
+     "counterparty": "MSFT",
+     "label": "Microsoft",
+     "relation": "competitor",
+     "named": true,
+     "share": null,
+     "quote": "Our primary competitors are other infrastructure and cloud management software technology vendors, such as Broadcom, Inc., Cisco Systems Inc., Dell Technologies Inc., IBM Corporation, NetApp Inc., Nutanix, Inc., and Pure Storage, Inc. and public cloud vendors like Amazon Web Services, Google Cloud, and Microsoft Azure.",
+     "mentions": 1,
+     "filing": {
+      "form": "10-K",
+      "accession": "0001645590-26-000100",
+      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559026000100/hpe-20261031.htm",
+      "date": "2026-12-14"
+     }
+    },
+    {
+     "counterparty": "AMZN",
+     "label": "Amazon",
+     "relation": "competitor",
+     "named": true,
+     "share": null,
+     "quote": "Our primary competitors are other infrastructure and cloud management software technology vendors, such as Broadcom, Inc., Cisco Systems Inc., Dell Technologies Inc., IBM Corporation, NetApp Inc., Nutanix, Inc., and Pure Storage, Inc. and public cloud vendors like Amazon Web Services, Google Cloud, and Microsoft Azure.",
+     "mentions": 1,
+     "filing": {
+      "form": "10-K",
+      "accession": "0001645590-26-000100",
+      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559026000100/hpe-20261031.htm",
+      "date": "2026-12-14"
+     }
+    },
+    {
+     "counterparty": "GOOGL",
+     "label": "Alphabet (Google)",
+     "relation": "competitor",
+     "named": true,
+     "share": null,
+     "quote": "Our primary competitors are other infrastructure and cloud management software technology vendors, such as Broadcom, Inc., Cisco Systems Inc., Dell Technologies Inc., IBM Corporation, NetApp Inc., Nutanix, Inc., and Pure Storage, Inc. and public cloud vendors like Amazon Web Services, Google Cloud, and Microsoft Azure.",
+     "mentions": 1,
+     "filing": {
+      "form": "10-K",
+      "accession": "0001645590-26-000100",
+      "url": "https://www.sec.gov/Archives/edgar/data/1645590/000164559026000100/hpe-20261031.htm",
+      "date": "2026-12-14"
      }
     }
    ]
@@ -1819,12 +1792,18 @@
   "MU": {
    "cik": 723125,
    "name": "MICRON TECHNOLOGY INC",
-   "asOf": "2026-10-09",
+   "asOf": "2026-12-18",
    "filing": {
     "form": "10-K",
     "accession": "0000723125-26-000023",
     "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm",
     "date": "2026-10-09"
+   },
+   "quarter": {
+    "form": "10-Q",
+    "accession": "0000723125-26-000044",
+    "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000044/mu-20261203.htm",
+    "date": "2026-12-18"
    },
    "links": [
     {
@@ -1834,7 +1813,7 @@
      "named": true,
      "share": null,
      "quote": "We face intense competition in the semiconductor memory and storage markets from a number of companies, including Samsung Electronics Co., Ltd.; SK hynix Inc.; Kioxia Holdings Corporation; Sandisk Corporation; ChangXin Memory Technologies, Inc. (\"CXMT\"); and Yangtze Memory Technologies Co., Ltd. (\"YMTC\").",
-     "mentions": 2,
+     "mentions": 3,
      "filing": {
       "form": "10-K",
       "accession": "0000723125-26-000023",
@@ -1849,7 +1828,7 @@
      "named": true,
      "share": null,
      "quote": "We face intense competition in the semiconductor memory and storage markets from a number of companies, including Samsung Electronics Co., Ltd.; SK hynix Inc.; Kioxia Holdings Corporation; Sandisk Corporation; ChangXin Memory Technologies, Inc. (\"CXMT\"); and Yangtze Memory Technologies Co., Ltd. (\"YMTC\").",
-     "mentions": 2,
+     "mentions": 3,
      "filing": {
       "form": "10-K",
       "accession": "0000723125-26-000023",
@@ -1864,7 +1843,7 @@
      "named": true,
      "share": null,
      "quote": "We face intense competition in the semiconductor memory and storage markets from a number of companies, including Samsung Electronics Co., Ltd.; SK hynix Inc.; Kioxia Holdings Corporation; Sandisk Corporation; ChangXin Memory Technologies, Inc. (\"CXMT\"); and Yangtze Memory Technologies Co., Ltd. (\"YMTC\").",
-     "mentions": 2,
+     "mentions": 3,
      "filing": {
       "form": "10-K",
       "accession": "0000723125-26-000023",
@@ -1879,7 +1858,7 @@
      "named": true,
      "share": null,
      "quote": "We face intense competition in the semiconductor memory and storage markets from a number of companies, including Samsung Electronics Co., Ltd.; SK hynix Inc.; Kioxia Holdings Corporation; Sandisk Corporation; ChangXin Memory Technologies, Inc. (\"CXMT\"); and Yangtze Memory Technologies Co., Ltd. (\"YMTC\").",
-     "mentions": 2,
+     "mentions": 3,
      "filing": {
       "form": "10-K",
       "accession": "0000723125-26-000023",
@@ -2155,7 +2134,7 @@
   "ORCL": {
    "cik": 1341439,
    "name": "ORACLE CORP",
-   "asOf": "2026-09-11",
+   "asOf": "2026-12-15",
    "filing": {
     "form": "10-K",
     "accession": "0001193125-26-277521",
@@ -2164,9 +2143,9 @@
    },
    "quarter": {
     "form": "10-Q",
-    "accession": "0001193125-26-389274",
-    "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526389274/orcl-20260831.htm",
-    "date": "2026-09-11"
+    "accession": "0001193125-26-497485",
+    "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526497485/orcl-20261130.htm",
+    "date": "2026-12-15"
    },
    "links": [
     {
