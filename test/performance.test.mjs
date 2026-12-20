@@ -1,7 +1,7 @@
 // test/performance.test.mjs — the book's time-weighted return vs SPY (lib/performance.js,
 // lib/performanceStore.js). Synthetic NAVs and made-up figures only.
 import { parseNavRows, parseCashFlows, dailyReturns, chain, benchReturns, xirr, maxDrawdown, performance, perfSummary, quality } from '../lib/performance.js';
-import { mergeStatement, nextBackfill } from '../lib/performanceStore.js';
+import { mergeStatement, nextBackfill, monthAudit } from '../lib/performanceStore.js';
 
 let pass = 0, fail = 0;
 const eq = (n, g, w) => { const a = JSON.stringify(g), b = JSON.stringify(w);
@@ -125,6 +125,20 @@ const near = (n, g, w, tol = 1e-9) => eq(`${n} (${g} ≈ ${w})`, g != null && Ma
   eq('…a gap inside it still is', nb({ nav: { '2025-12-20': {} } }, { start: '2025-12-01', today: '2026-12-03' }), { from: '2025-12-03', to: '2025-12-19' });
   const M = { months: { '2026-12': { at: '2026-12-03T10:00:00Z' } } };
   eq('a month that starts before the window is left to the daily chain; the next one is read', nextMtmMonth(M, { start: '2025-12-01', today: '2026-12-03' }), { month: '2026-01', from: '2026-01-01', to: '2026-01-31' });
+}
+
+// ── the month audit: an inflow nobody recorded shows up as a gain, and the audit says so ──
+{
+  const nav = [{ date: '2026-09-30', total: 100 }, { date: '2026-10-01', total: 101 }, { date: '2026-10-02', total: 202 }, { date: '2026-10-30', total: 203 },
+               { date: '2026-11-02', total: 203 }, { date: '2026-11-03', total: 153 }, { date: '2026-11-30', total: 154 }];
+  const flows = [{ date: '2026-11-03', amount: -50 }];
+  const p = performance({ nav, flows, today: '2026-11-30' });
+  const a = monthAudit(p, { nav, mtm: { months: { '2026-11': { cin: { twr: 0.0066, flows: -50 } } } } });
+  const oct = a.find(x => x.month === '2026-10'), nov = a.find(x => x.month === '2026-11');
+  eq('October: an unrecorded +100 reads as a near-doubling, and the biggest day shows it with no flow', [oct.daily > 0.9, oct.biggestDays[0].date, oct.biggestDays[0].flow], [true, '2026-10-02', 0]);
+  eq('and it is flagged as a >20% day with no flow and no IBKR figure', oct.flags.some(f => /no recorded flow/.test(f)), true);
+  eq('November: the recorded withdrawal is not a loss, and nothing is flagged', [nov.daily > -0.01 && nov.daily < 0.02, nov.flags], [true, []]);
+  eq('the audit carries percentages, never amounts', JSON.stringify(a).includes('"total"') || JSON.stringify(a).includes('203'), false);
 }
 
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
