@@ -25,5 +25,18 @@ eq('the lone option asks to be grouped, by its label', v.inbox.find(i => i.tag =
 eq('no shadow yet says why', blotterView(null).ok, false);
 eq('a row without a mark has no P&L, not a zero', blotterRow({ id: 'a', symbol: 'ZZ', side: 'long', fills: [{ price: 1 }], derived: { qty: 1 } }).pnl, null);
 
+// ── a lone leg's partner, offered as one click (21 Dec 2026) ──
+{
+  const { emptyNotes } = await import('../lib/bookEngine.js');
+  const notes = { ...emptyNotes(), groups: { 'ZZT-flex-opt-12': { legs: [{ conid: '12', ratio: 1, sign: -1 }], thesis: 'made-up' } } };
+  const bb = buildBook({ positions: [opt('11', 'P', 120, 2, 18, 11, '2026-12-18'), opt('12', 'P', 110, -2, 8, 5, '2026-12-18')], notes, asOf: '2026-12-18' });
+  const v = blotterView({ rows: bb.rows, findings: bb.findings, asOf: '2026-12-18' });
+  const item = v.inbox.find(i => i.kind === 'ungrouped');
+  eq('the lone long leg is offered its short partner, long leg first, the saved notes kept', item?.suggest,
+    { label: 'Group with ZZT Mar19\'27 110P', edit: { op: 'group', root: 'ZZT', legs: [{ conid: '11', ratio: 1, sign: 1 }, { conid: '12', ratio: 1, sign: -1 }], keep: 'ZZT-flex-opt-12' } });
+  const spread = v.rows.find(r => r.legs.length === 2) || blotterView({ rows: b.rows, findings: [], asOf: '2026-12-18' }).rows.find(r => r.legs.length === 2);
+  eq('a grouped spread can be kept or ungrouped; its contracts carry their signs', [Object.keys(spread.edits), spread.contracts.map(c => c.sign)], [['confirm', 'ungroup'], [1, -1]]);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
