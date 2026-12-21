@@ -574,7 +574,7 @@ eq('a fill carries the id that stops it being recorded twice', fillFrom({ tradeI
   // The sync wires it between the trade plan and the write, on the rec the write reads from.
   const src = readFileSync('api/flex-sync.js', 'utf8');
   ok('the sync drops created adds before the write', /dropCreatedAdds\(rec\.adds, tradePlan\.creates\)/.test(src));
-  ok('and the append reads the filtered list', /const fresh = apply \? rec2\.adds\.filter/.test(src));
+  ok('and the append reads the filtered list', /const fresh = apply (&& !live )?\? rec2\.adds\.filter/.test(src));
   ok('and so does the channel message', /tell\(rec2, asOf/.test(src));
 }
 
