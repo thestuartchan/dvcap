@@ -64,7 +64,8 @@ async function shadowBook({ rows, statement, xml, asOf, write }) {
     oldBookDiffers: cmp.differ, ...(migrated ? { migrated } : {}) };
   if (write) {
     await kvSetJson(BOOK2_NOTES_KEY, notes);
-    await kvSetJson(BOOK2_SHADOW_KEY, { at: new Date().toISOString(), asOf, summary, rows: b.rows, findings: b.findings, oldBook: cmp.diffs });
+    // The statement's lines ride along so an edit (lib/bookEdits.js) can rebuild the rows at once.
+    await kvSetJson(BOOK2_SHADOW_KEY, { at: new Date().toISOString(), asOf, summary, rows: b.rows, findings: b.findings, oldBook: cmp.diffs, positions: statement.positions });
   }
   return { summary };
 }
@@ -78,6 +79,7 @@ import { optionPlans, positionsByContract, costsByContract, planLine, planFix, a
 import { buildBook, migrateRows, compareBooks, BOOK2_NOTES_KEY, BOOK2_SHADOW_KEY, NOTES_VERSION } from '../lib/bookEngine.js';
 import { bookContracts, IBKR_POSITIONS_KEY } from '../lib/ibkrPositions.js';
 import { blotterView } from '../lib/bookBlotter.js';
+import { editBook2 } from '../lib/bookEdits.js';
 import { book2View } from '../lib/bookMcp.js';
 import { DESK_CHECKS_KEY, checksView } from '../lib/deskRules.js';
 import { flexFailureKind } from '../lib/flexStatus.js';
@@ -848,6 +850,16 @@ export default async function handler(req, res) {
   }
   // ?book2=1 — the Book page's blotter and inbox from Book v2's rows (lib/bookBlotter.js). The
   // console's own session (or the service key); private: positions, never cached.
+  // ?book2=edit (POST {op, ...}) — Stu's edits to the new book: group, ungroup, note, confirm
+  // (lib/bookEdits.js). The rows are rebuilt at once from the last statement.
+  if (String(req.query?.book2 ?? '') === 'edit') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (req.method !== 'POST') return res.status(405).json({ ok: false, why: 'an edit is a POST' });
+    try {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+      return res.status(200).json(await editBook2(body, { kv: { get: kvGetJson, set: kvSetJson }, by: 'console' }));
+    } catch { console.error('book2 edit failed'); return res.status(200).json({ ok: false, why: 'the edit could not be saved' }); }
+  }
   if (String(req.query?.book2 ?? '') === '1') {
     res.setHeader('Cache-Control', 'private, no-store');
     try {

@@ -35,6 +35,7 @@ import { storePlan } from '../lib/planStore.js';
 import { readTradeJournal, putNote as putJournalNote, putRuleSet as putJournalRuleSet, importArtifact as importJournal, backfillFromFlex, closedTodayIds as journalClosedToday, recordRuleHits, rememberDeskPlans } from '../lib/journalBook.js';
 import { fetchStatement, flexEnv, isoDate as flexIsoDate } from '../lib/flex.js';
 import { parseTrades as parseFlexTrades } from '../lib/flexTrades.js';
+import { editBook2 } from '../lib/bookEdits.js';
 import { bookRpc, bookView, bookTokenMatches, bookRateBucket, ipHashOf, bookSecretReport, bookRequestShape, BOOK_RATE_PER_MIN, BOOK_LOG_KEY } from '../lib/bookMcp.js';
 import { signalBoardPayload } from '../lib/signalBoardFeed.js';
 import { DESK_RULES_KEY, DESK_CHECKS_KEY, runChecks, newHits, deskAlertCard, checksView, periodEnds, isRatioSymbol, quoteRatio, closedTodayIds } from '../lib/deskRules.js';
@@ -671,7 +672,7 @@ export async function serveBookMcp(req, res, { env = process.env, snap = snapsho
   const msgs = Array.isArray(body) ? body : [body];
   let more = null;                                   // and one read of the extras
   const extrasOnce = () => (more ??= bookExtras());
-  const out = (await Promise.all(msgs.map(m => bookRpc(m, { snapshot: snapshotOnce, extras: extrasOnce, putRules, putIbkr, putPlan, journal })))).filter(Boolean);
+  const out = (await Promise.all(msgs.map(m => bookRpc(m, { snapshot: snapshotOnce, extras: extrasOnce, putRules, putIbkr, putPlan, journal, editBook: (args) => editBook2(args, { kv: { get: kvGetJson, set: kvSetJson }, by: 'claude' }) })))).filter(Boolean);
   if (!out.length) return res.status(202).end();
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   return res.status(200).send(JSON.stringify(Array.isArray(body) ? out : out[0]));
