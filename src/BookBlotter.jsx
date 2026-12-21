@@ -1,7 +1,8 @@
 // src/BookBlotter.jsx — the Book page's blotter, preview (revamp Phase 2, 19 Dec 2026).
 // One table of positions from Book v2 (lib/bookEngine.js: IBKR's quantities and close marks), the
-// short list of what needs Stu, and a drawer per position. Read-only while the old console stays
-// the book of record. Private: /api/flex-sync?book2=1, the console's signed-in session.
+// short list of what needs Stu, and a drawer per position. Edits (group, ungroup, keep a grouping)
+// post to /api/flex-sync?book2=edit (lib/bookEdits.js); quantities are never edited. Private: the
+// console's signed-in session.
 import { useEffect, useMemo, useState } from "react";
 import { C, alpha } from "./theme.js";
 import { Card, SLabel } from "./ui.jsx";
@@ -13,7 +14,15 @@ const pct = (x) => (x == null ? "—" : `${x < 0 ? "−" : "+"}${Math.abs(x).toF
 const toneColor = (t) => (t === "alert" ? C.red : t === "warn" ? C.amber : C.mid);
 const GROUP_BY = [["group", "Type"], ["symbol", "Underlying"], ["expiry", "Expiry"]];
 
-function Inbox({ items, onPick }) {
+const BTN = { fontSize: 12, fontWeight: 700, padding: "4px 10px", borderRadius: 8, cursor: "pointer", border: "1.5px solid " + C.bdr, background: "transparent", color: C.text };
+async function postEdit(edit) {
+  const r = await fetch("/api/flex-sync?book2=edit", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(edit) });
+  const j = await r.json().catch(() => null);
+  if (!j?.ok) throw new Error(j?.why || "the edit was not saved");
+  return j;
+}
+
+function Inbox({ items, onPick, onEdit, busy }) {
   return (
     <Card>
       <SLabel>Needs you · {items.length}</SLabel>
@@ -22,15 +31,18 @@ function Inbox({ items, onPick }) {
         <div key={n} style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", gap: 10, padding: "7px 0", borderTop: n ? "1px solid " + C.bdr : "none", alignItems: "start", cursor: i.id ? "pointer" : "default" }}
           onClick={() => i.id && onPick(i.id)}>
           <span style={{ fontSize: 11.5, fontWeight: 800, padding: "1px 7px", borderRadius: 6, color: toneColor(i.tone), background: alpha(toneColor(i.tone), 0x18), whiteSpace: "nowrap" }}>{i.tag}</span>
-          <span style={{ fontSize: 13, color: C.text }}>{i.text}</span>
+          <span style={{ fontSize: 13, color: C.text }}>{i.text}
+            {i.suggest && <div style={{ marginTop: 5 }}><button disabled={busy} style={BTN} onClick={(e) => { e.stopPropagation(); onEdit(i.suggest.edit); }}>{i.suggest.label}</button></div>}
+          </span>
         </div>
       ))}
     </Card>
   );
 }
 
-function Drawer({ row }) {
+function Drawer({ row, onEdit, busy }) {
   if (!row) return null;
+  const ed = row.edits || {};
   const rows = [
     ["Side", `${row.side} ${num(row.qty, 4)}`],
     ["Entry", `${num(row.avg, 4)} ${row.currency} · IBKR average cost`],
@@ -60,6 +72,12 @@ function Drawer({ row }) {
         ))}
       </div>
       {row.thesis && <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, fontSize: 13, color: C.mid }}><div style={LBL}>Thesis</div>{row.thesis}</div>}
+      {(ed.confirm || ed.ungroup) && (
+        <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {ed.confirm && <button disabled={busy} style={BTN} onClick={() => onEdit(ed.confirm)}>Keep this grouping</button>}
+          {ed.ungroup && <button disabled={busy} style={BTN} onClick={() => window.confirm(`Split ${row.label} into its legs? Its notes are kept for a regroup.`) && onEdit(ed.ungroup)}>Ungroup</button>}
+        </div>
+      )}
     </Card>
   );
 }
@@ -69,11 +87,22 @@ export function BookBlotter() {
   const [err, setErr] = useState(null);
   const [by, setBy] = useState("group");
   const [pick, setPick] = useState(null);
-  useEffect(() => {
-    fetch("/api/flex-sync?book2=1", { credentials: "include" }).then(r => r.json())
-      .then(j => (j && "ok" in j ? setD(j) : setErr(j?.why || j?.error || "no answer")))
-      .catch(e => setErr(String(e.message || e)));
-  }, []);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(null);
+  const load = () => fetch("/api/flex-sync?book2=1", { credentials: "include" }).then(r => r.json())
+    .then(j => (j && "ok" in j ? setD(j) : setErr(j?.why || j?.error || "no answer")))
+    .catch(e => setErr(String(e.message || e)));
+  useEffect(() => { load(); }, []);
+  const onEdit = async (edit) => {
+    setBusy(true); setNote(null);
+    try {
+      const j = await postEdit(edit);
+      setNote({ ok: true, text: j.rebuilt ? `Saved: ${(j.rows || []).map(r => r.id).join(", ") || edit.op}` : "Saved: the rows update at the next IBKR sync" });
+      if (j.rows?.[0]?.id) setPick(j.rows[0].id);
+      await load();
+    } catch (e) { setNote({ ok: false, text: String(e.message || e) }); }
+    setBusy(false);
+  };
   const grouped = useMemo(() => {
     const m = new Map();
     for (const r of d?.rows || []) {
@@ -102,8 +131,11 @@ export function BookBlotter() {
         </div>
       </Card>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: 14, alignItems: "start" }}>
-        <Inbox items={d.inbox || []} onPick={setPick} />
-        <Drawer row={row} />
+        <div style={{ display: "grid", gap: 8 }}>
+          {note && <div style={{ fontSize: 12.5, fontWeight: 700, color: note.ok ? C.green : C.red }}>{note.text}</div>}
+          <Inbox items={d.inbox || []} onPick={setPick} onEdit={onEdit} busy={busy} />
+        </div>
+        <Drawer row={row} onEdit={onEdit} busy={busy} />
       </div>
       <Card>
         <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap", alignItems: "center" }}>
