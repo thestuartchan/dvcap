@@ -4724,6 +4724,14 @@ export function TradeConsole({ liveRegime, consensusRegime = null, creditDanger,
           </div>
         </div>
       )}
+      {/* BOOK V2 LIVE (revamp switch-over, 21 Dec 2026): open positions now come from IBKR each
+          sync. Notes typed here (thesis, levels, hard date, tags) are kept; quantities and fills
+          typed here are rewritten by the next statement. */}
+      {flexNote?.live?.ok && (
+        <div id="book2-live-note" style={{ fontSize: 12.5, color: C.mid, border: "1.5px solid " + C.bdr, borderRadius: 8, padding: "6px 10px", marginBottom: 8 }}>
+          <b style={{ color: C.text }}>Open positions come from IBKR</b> (statement {flexNote.asOf || ""}) · notes you edit here are kept · fills typed here are replaced at the next sync · grouping: Book › Blotter
+        </div>
+      )}
       {flexNote && flexNote.at !== noteSeen && (flexNote.applied || flexNote.needsYou?.length || flexNote.discarded || flexNote.held) && (
         <div style={{ padding: "10px 13px", borderRadius: 10, border: "1.5px solid " + (flexNote.needsYou?.length || flexNote.discarded ? C.aBdr : C.bdr), background: flexNote.needsYou?.length || flexNote.discarded ? C.aBg : C.surf }}>
           <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>

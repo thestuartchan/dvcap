@@ -69,6 +69,27 @@ async function shadowBook({ rows, statement, xml, asOf, write }) {
   }
   return { summary };
 }
+// ── BOOK V2 LIVE ──
+const BOOK2_LIVE_FROM = '2026-12-21';
+const book2Live = (asOf) => String(process.env.BOOK2_LIVE || '').trim().toLowerCase() !== 'off' && !!asOf && asOf >= BOOK2_LIVE_FROM;
+// The console's rows rewritten from Book v2: open rows from IBKR and the notes, closed rows kept,
+// note fields changed on the console pulled in first. Counts and ids only in the answer.
+async function goLive({ stored, rows, statement, xml, asOf }) {
+  const [notes, pubDoc, shadow] = await Promise.all([kvGetJson(BOOK2_NOTES_KEY), kvGetJson(BOOK2_PUBLISH_KEY).catch(() => null), kvGetJson(BOOK2_SHADOW_KEY).catch(() => null)]);
+  if (!notes?.groups) return { ok: false, why: 'no v2 notes yet' };
+  let trades = [];
+  try { trades = parseTrades(xml); } catch { /* closes fall back to expiry or the last mark */ }
+  const withD = rows.map(r => ({ ...r, derived: derivePosition(r.fills || [], { multiplier: r.multiplier, side: r.side }) }));
+  const pub = publishBook({ consoleRows: withD, notes, baseline: pubDoc?.baseline || null, positions: statement.positions, trades, asOf });
+  const at = new Date().toISOString();
+  const rowsOut = pub.rows.map(({ derived: _d, ...r }) => r);
+  const ok = await kvSetJson(CONSOLE_KEY, { ...stored, rows: rowsOut, updatedAt: at, rev: nextRev(stored), book2Live: { at, asOf } });
+  if (!ok) return { ok: false, why: 'Redis write failed: the old rows stand' };
+  await kvSetJson(BOOK2_NOTES_KEY, pub.notes);
+  await kvSetJson(BOOK2_PUBLISH_KEY, { at, asOf, baseline: pub.baseline, pulled: pub.pulled, closes: pub.closes });
+  if (shadow) await kvSetJson(BOOK2_SHADOW_KEY, { ...shadow, at, rows: pub.rows.filter(r => r.derived?.status === 'open'), findings: pub.findings, live: true });
+  return { ok: true, counts: pub.counts, pulled: pub.pulled.map(p => p.id), closed: pub.closes.map(c => `${c.id} (${c.why})`) };
+}
 const PENDING_TTL_S = 15 * 60;
 // The function has 60 seconds (vercel.json). The ranged exit read gets what the day's statement
 // left of this, so the call returns — and says "still reading" — instead of being cut off.
@@ -76,10 +97,11 @@ const SYNC_BUDGET_MS = 50000;
 import { derivePosition, splitIntoTrades } from '../lib/positions.js';
 import { parseOptionEae, eaeSectionPresent } from '../lib/optionExpiry.js';
 import { optionPlans, positionsByContract, costsByContract, planLine, planFix, autoApplies, onlyExpiries, applyPlans, ledgerWindow, sameTradeCards, sameTradeLine, rolledContracts, coveredBy, entrylessCards, entrylessLine } from '../lib/optionLedger.js';
-import { buildBook, migrateRows, compareBooks, BOOK2_NOTES_KEY, BOOK2_SHADOW_KEY, NOTES_VERSION } from '../lib/bookEngine.js';
+import { buildBook, migrateRows, compareBooks, BOOK2_NOTES_KEY, BOOK2_SHADOW_KEY, BOOK2_PUBLISH_KEY, NOTES_VERSION } from '../lib/bookEngine.js';
 import { bookContracts, IBKR_POSITIONS_KEY } from '../lib/ibkrPositions.js';
 import { blotterView } from '../lib/bookBlotter.js';
 import { editBook2 } from '../lib/bookEdits.js';
+import { publishBook } from '../lib/bookPublish.js';
 import { book2View } from '../lib/bookMcp.js';
 import { DESK_CHECKS_KEY, checksView } from '../lib/deskRules.js';
 import { flexFailureKind } from '../lib/flexStatus.js';
@@ -183,6 +205,11 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
   const withDerived = rows.map(r => ({ ...r, derived: derivePosition(r.fills || [], { multiplier: r.multiplier, side: r.side }) }));
 
   const asOf = isoDate(got.statement.toDate);
+  // ── BOOK V2 LIVE (lib/bookPublish.js, 21 Dec 2026) ── from the statement of BOOK2_LIVE_FROM, a
+  // scheduled run writes the book's open rows from Book v2 (IBKR's quantities, Stu's notes) and the
+  // old fill-guessing steps stand down: no trade planner, no auto-adds, no acks, no expiry closes,
+  // no reconcile alerts. BOOK2_LIVE=off in the environment puts the old book back.
+  const live = !!apply && book2Live(asOf);
   // ── BOOK V2, IN SHADOW (lib/bookEngine.js) ── the book rebuilt from IBKR's positions and the saved
   // groups, beside the old one. Writes only its own keys, and only on a scheduled run; the console
   // is untouched. Counts in this answer, never a position.
@@ -318,7 +345,7 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
   // re-derived, and held against the Open Positions section of the same statement. Only a batch
   // that reconciles is committed; when some roots do not, only those are held back (partialBatch).
   let tradePlan = null, fullPlan = null, gate, tradeRows = null;
-  if (trades) {
+  if (trades && !live) {
     const parsed = parseTrades(got.xml);
     // The watermark is set once. Passing ?from=YYYY-MM-DD writes it into the console's settings so
     // it survives, rather than being a flag that has to be remembered on every call.
@@ -395,7 +422,7 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
   try {
     const parsedAll = parseTrades(got.xml);
     const known = new Set();
-    for (const r of adoption.rows) for (const f of (r.fills || [])) if (f.tradeId) known.add(String(f.tradeId));
+    for (const r of adoption.rows) for (const f of (r.fills || [])) { if (f.tradeId) known.add(String(f.tradeId)); for (const t of f.tradeIds || []) known.add(String(t)); }
     for (const a of (fullPlan?.adopt || [])) known.add(String(a.tradeId));
     journal = await runJournal({ trades: parsedAll, known, today: new Date().toISOString().slice(0, 10),
       holidays: HOLIDAYS?.US?.closed || [], apply, asOf });
@@ -424,12 +451,12 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
 
   // An ack is an explicit instruction naming the row and, implicitly, the number — so it writes on
   // its own rather than waiting for apply=1, which is about adding rows the request did not name.
-  const plan = planAck(rec2, ack);
+  const plan = planAck(rec2, live ? [] : ack);
   if (plan.ack.length || plan.refused.length) { result.acknowledged = plan.ack; result.refused = plan.refused; }
 
   // Append only. An id collision would overwrite an existing row, so a clash is skipped and said.
   const have = new Set(rows.map(r => r.id));
-  const fresh = apply ? rec2.adds.filter(r => !have.has(r.id)) : [];
+  const fresh = apply && !live ? rec2.adds.filter(r => !have.has(r.id)) : [];
   if (apply) result.skipped = rec2.adds.length - fresh.length;
   // WHAT THE CONSOLE SHOWS. The channel gets a message; the console gets the same thing as state,
   // so opening the tab answers "did the sync do anything" without going to Discord for it. Written
@@ -515,9 +542,16 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
   // now only an ADD reached the channel — a quantity that disagreed, or a position open here and
   // gone at the broker, sat in a JSON response nobody had a reason to open. Scheduled runs now
   // announce anything actionable, once, and again only if what is wrong changes.
-  if (apply) result.told = await tell(rec2, asOf, apply && tradeRows ? tradePlan : null, journal);
+  if (apply && !live) result.told = await tell(rec2, asOf, apply && tradeRows ? tradePlan : null, journal);
   const writingTrades = apply && !!tradeRows;
-  const closingExpiries = apply && autoPlans.length > 0;
+  const closingExpiries = apply && !live && autoPlans.length > 0;
+  if (live) {
+    try { result.live = await goLive({ stored, rows: adoption.changed ? adoption.rows : rows, statement: got.statement, xml: got.xml, asOf }); }
+    catch (e) { console.error('book2 live failed'); result.live = { ok: false, why: 'the new book could not be written: the old rows stand' }; }
+    if (result.live?.ok) { result.applied = true; try { result.card = await refresh(origin); } catch (e) { result.card = { error: String(e?.message || e) }; } }
+    await kvSetJson(FLEX_NOTE_KEY, { ...noteOf(), live: result.live ? { ok: !!result.live.ok, counts: result.live.counts || null, why: result.live.why || null } : null });
+    return result;
+  }
   if (!fresh.length && !plan.ack.length && !writingTrades && !closingExpiries && !from0 && !(apply && canon.changed)) {
     if (apply) await kvSetJson(FLEX_NOTE_KEY, noteOf());
     return result;
