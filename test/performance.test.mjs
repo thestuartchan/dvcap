@@ -119,10 +119,12 @@ const near = (n, g, w, tol = 1e-9) => eq(`${n} (${g} ≈ ${w})`, g != null && Ma
 
 // ── IBKR'S 365-DAY WINDOW ──
 {
-  const { nextBackfill: nb, nextMtmMonth, windowStart } = await import('../lib/performanceStore.js');
+  const { nextBackfill: nb, nextMtmMonth, windowStart, REREAD_TAG } = await import('../lib/performanceStore.js');
   eq('the window starts 365 days back (the read of 2 Dec reached 2 Dec 2025)', windowStart('2026-12-03'), '2025-12-03');
-  eq('a gap older than the window is not asked for (it answers 1003 forever)', nb({ nav: { '2025-12-02': {} } }, { start: '2025-12-01', today: '2026-12-03' }), null);
-  eq('…a gap inside it still is', nb({ nav: { '2025-12-20': {} } }, { start: '2025-12-01', today: '2026-12-03' }), { from: '2025-12-03', to: '2025-12-19' });
+  eq('a gap older than the window is not asked for (it answers 1003 forever)', nb({ nav: { '2025-12-02': {} }, reread: REREAD_TAG }, { start: '2025-12-01', today: '2026-12-03' }), null);
+  eq('…a gap inside it still is', nb({ nav: { '2025-12-20': {} }, reread: REREAD_TAG }, { start: '2025-12-01', today: '2026-12-03' }), { from: '2025-12-03', to: '2025-12-19' });
+  eq('the one-off re-read: the whole year IBKR still holds, to yesterday, before anything else', nb({ nav: { '2025-12-02': {} } }, { start: '2025-12-01', today: '2026-12-21' }), { from: '2025-12-22', to: '2026-12-20', reread: true });
+  eq('…once done, the history is complete again', nb({ nav: { '2025-12-02': {} }, reread: REREAD_TAG }, { start: '2025-12-01', today: '2026-12-21' }), null);
   const M = { months: { '2026-12': { at: '2026-12-03T10:00:00Z' } } };
   eq('a month that starts before the window is left to the daily chain; the next one is read', nextMtmMonth(M, { start: '2025-12-01', today: '2026-12-03' }), { month: '2026-01', from: '2026-01-01', to: '2026-01-31' });
 }
@@ -139,6 +141,14 @@ const near = (n, g, w, tol = 1e-9) => eq(`${n} (${g} ≈ ${w})`, g != null && Ma
   eq('and it is flagged as a >20% day with no flow and no IBKR figure', oct.flags.some(f => /no recorded flow/.test(f)), true);
   eq('November: the recorded withdrawal is not a loss, and nothing is flagged', [nov.daily > -0.01 && nov.daily < 0.02, nov.flags], [true, []]);
   eq('the audit carries percentages, never amounts', JSON.stringify(a).includes('"total"') || JSON.stringify(a).includes('203'), false);
+}
+
+{
+  const { parseCashFlows } = await import('../lib/performance.js');
+  const x = '<CashTransaction type="Deposits/Withdrawals" amount="-5000" fxRateToBase="1" reportDate="2026-11-25" transactionID="c9" />'
+    + '<Transfer type="INTERNAL" direction="OUT" cashTransfer="5000" fxRateToBase="1" reportDate="2026-11-25" transactionID="t9" />'
+    + '<Transfer type="INTERNAL" direction="IN" cashTransfer="7000" fxRateToBase="1" reportDate="2026-10-15" transactionID="t8" />';
+  eq('a transfer also listed as a withdrawal counts once; a transfer alone counts', parseCashFlows(x).map(f => [f.date, f.amount, f.kind]), [['2026-11-25', -5000, 'deposit/withdrawal'], ['2026-10-15', 7000, 'transfer']]);
 }
 
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
