@@ -43,5 +43,10 @@ eq('days left on the token', [tokenDaysLeft('2027-12-19', T('2027-12-09T08:00:00
   eq('a token inside 14 days is flagged on an otherwise good line', [s.tone, s.text.startsWith('⚠ Flex token expires in 9 days (2027-12-19) · IBKR synced')], ['warn', true]);
 }
 
+{
+  const { flexTokenExpires, FLEX_TOKEN_EXPIRES } = await import('../lib/flexStatus.js');
+  eq('the token expiry is kept in code; the environment still wins', [flexTokenExpires({}), flexTokenExpires({ IBKR_FLEX_TOKEN_EXPIRES: '2028-01-02' }), FLEX_TOKEN_EXPIRES], ['2027-12-19', '2028-01-02', '2027-12-19']);
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);

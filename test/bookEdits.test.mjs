@@ -60,5 +60,26 @@ const positions = [opt('201', 'ZZS', 'P', 690, 2, 18.2), opt('202', 'ZZS', 'P', 
   eq('…a refused edit writes nothing', [bad.ok, bad.why], [false, 'no group nope']);
 }
 
+// ── PAIRS: two share positions traded as one idea ──
+{
+  const stk = (conid, root, qty, cost, mark) => ({ conid, symbol: root, root, assetCategory: 'STK', currency: 'USD', qty, multiplier: 1, costBasisPrice: cost, markPrice: mark, openDate: '2026-11-25' });
+  const pos = [stk('701', 'ZZI', 300, 92, 91), stk('702', 'ZZL', -240, 104, 103)];
+  const n0 = { ...emptyNotes(), singles: {} };
+  const ids = rebuildShadow({ asOf: '2026-12-21', positions: pos, summary: {} }, n0).rows.map(r => r.id);
+  const p = applyBookEdit(n0, { op: 'pair', ids, name: 'ZZI/ZZL RV' }, { now: NOW });
+  eq('pair: named, both rows linked', [Object.keys(p.notes.pairs), p.notes.pairs['pair-zzi-zzl-rv'].members], [['pair-zzi-zzl-rv'], ids]);
+  const sh = rebuildShadow({ asOf: '2026-12-21', positions: pos, summary: {} }, p.notes);
+  eq('…each leg keeps IBKR\'s own size and carries the pair', sh.rows.map(r => [r.side, r.derived.qty, r.pair?.name]), [['long', 300, 'ZZI/ZZL RV'], ['short', 240, 'ZZI/ZZL RV']]);
+  eq('a leg already paired is refused', applyBookEdit(p.notes, { op: 'pair', ids: [ids[0], 'ZZX-row'], name: 'other' }).error, `${ids[0]} is already in ZZI/ZZL RV: unpair it first`);
+  eq('the pair takes notes', applyBookEdit(p.notes, { op: 'note', id: 'pair-zzi-zzl-rv', fields: { thesis: 'made-up spread view' } }, { now: NOW }).notes.pairs['pair-zzi-zzl-rv'].thesis, 'made-up spread view');
+  const one = rebuildShadow({ asOf: '2026-12-22', positions: [pos[0]], summary: {} }, p.notes);
+  eq('one leg closed at IBKR: the pair says so', one.findings.map(f => [f.kind, f.note]), [['pair-broken', 'ZZI/ZZL RV: one leg left, the other is no longer held']]);
+  const u = applyBookEdit(p.notes, { op: 'unpair', id: 'pair-zzi-zzl-rv' }, { now: NOW });
+  eq('unpair: the link goes, kept aside', [Object.keys(u.notes.pairs), !!u.notes.retired['pair-zzi-zzl-rv']], [[], true]);
+  const { blotterView } = await import('../lib/bookBlotter.js');
+  const v = blotterView(sh);
+  eq('the blotter adds the legs up', v.pairs.map(x => [x.name, x.members.length, x.pnl, x.value]), [['ZZI/ZZL RV', 2, { USD: -60 }, { USD: 2580 }]]);
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);
