@@ -38,5 +38,11 @@ eq('a row without a mark has no P&L, not a zero', blotterRow({ id: 'a', symbol: 
   eq('a grouped spread can be kept or ungrouped; its contracts carry their signs', [Object.keys(spread.edits), spread.contracts.map(c => c.sign)], [['confirm', 'ungroup'], [1, -1]]);
 }
 
+{
+  const v = blotterView({ rows: b.rows, findings: [], asOf: '2026-12-18', live: true });
+  eq('the view carries the sleeve list and whether the book is live', [v.sleeves.map(x => x.id), v.bookLive], [['trading', 'long', 'hedges', 'uae', 'nikkei', 'cash'], true]);
+  eq('a row says its sleeve (none: by type)', v.rows[0].sleeve, null);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

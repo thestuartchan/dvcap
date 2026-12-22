@@ -40,9 +40,41 @@ function Inbox({ items, onPick, onEdit, busy }) {
   );
 }
 
-function Drawer({ row, onEdit, busy }) {
+// Stu's notes on a position, saved as one edit (lib/bookEdits.js op note). A contract not noted
+// yet is named by its IBKR contract id, so the note finds it at the next build.
+function NoteForm({ row, sleeves, onEdit, busy, onDone }) {
+  const [f, setF] = useState({ thesis: row.thesis || "", tags: (row.tags || []).join(", "), sleeve: row.sleeve || "", hardDate: row.hardDate || "" });
+  const set = (k) => (e) => setF(x => ({ ...x, [k]: e.target.value }));
+  const input = { width: "100%", boxSizing: "border-box", fontSize: 13, padding: "5px 8px", borderRadius: 7, border: "1.5px solid " + C.bdr, background: C.surf, color: C.text };
+  const save = async () => {
+    const fields = { thesis: f.thesis.trim(), tags: f.tags.split(",").map(t => t.trim()).filter(Boolean), sleeve: f.sleeve, hardDate: f.hardDate };
+    const conid = row.contracts?.length === 1 ? row.contracts[0].conid : undefined;
+    if (await onEdit({ op: "note", id: row.id, ...(conid ? { conid } : {}), fields })) onDone();
+  };
+  return (
+    <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+      <label style={LBL}>Thesis<textarea id="note-thesis" rows={3} value={f.thesis} onChange={set("thesis")} style={{ ...input, resize: "vertical", marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 }} /></label>
+      <label style={LBL}>Tags (comma-separated)<input id="note-tags" value={f.tags} onChange={set("tags")} style={{ ...input, marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 }} /></label>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        <label style={LBL}>Sleeve<select id="note-sleeve" value={f.sleeve} onChange={set("sleeve")} style={{ ...input, marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 }}>
+          <option value="">By type</option>{(sleeves || []).map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
+        </select></label>
+        <label style={LBL}>Hard date<input id="note-hard" type="date" value={f.hardDate} onChange={set("hardDate")} style={{ ...input, marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 }} /></label>
+      </div>
+      <div style={{ display: "flex", gap: 6 }}>
+        <button id="note-save" disabled={busy} style={{ ...BTN, background: C.text, color: C.surf, borderColor: C.text }} onClick={save}>Save notes</button>
+        <button disabled={busy} style={BTN} onClick={onDone}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+function Drawer({ row, sleeves, onEdit, busy }) {
+  // Keyed by row id where it is used, so picking another position closes the editor.
+  const [editing, setEditing] = useState(false);
   if (!row) return null;
   const ed = row.edits || {};
+  const sleeveLabel = (sleeves || []).find(x => x.id === row.sleeve)?.label;
   const rows = [
     ["Side", `${row.side} ${num(row.qty, 4)}`],
     ["Entry", `${num(row.avg, 4)} ${row.currency} · IBKR average cost`],
@@ -71,7 +103,19 @@ function Drawer({ row, onEdit, busy }) {
           <div key={r.id} style={{ fontSize: 13, color: r.state === "hit" ? C.red : r.state === "due" || r.state === "near" ? C.amber : C.mid }}>{r.id}: {r.state} · {r.note}</div>
         ))}
       </div>
-      {row.thesis && <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, fontSize: 13, color: C.mid }}><div style={LBL}>Thesis</div>{row.thesis}</div>}
+      <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, fontSize: 13, color: C.mid }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={LBL}>Notes</div>
+          {!editing && <button id="note-edit" disabled={busy} style={BTN} onClick={() => setEditing(true)}>Edit</button>}
+        </div>
+        {editing ? <NoteForm row={row} sleeves={sleeves} onEdit={onEdit} busy={busy} onDone={() => setEditing(false)} /> : (
+          <div style={{ display: "grid", gridTemplateColumns: "6.5em minmax(0,1fr)", columnGap: 10, rowGap: 3, marginTop: 4 }}>
+            <div style={LBL}>Thesis</div><div style={{ color: row.thesis ? C.text : C.muted }}>{row.thesis || "none yet"}</div>
+            <div style={LBL}>Tags</div><div style={{ color: row.tags?.length ? C.text : C.muted }}>{row.tags?.length ? row.tags.join(", ") : "none"}</div>
+            <div style={LBL}>Sleeve</div><div style={{ color: sleeveLabel ? C.text : C.muted }}>{sleeveLabel || "by type"}</div>
+          </div>
+        )}
+      </div>
       {(ed.confirm || ed.ungroup) && (
         <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
           {ed.confirm && <button disabled={busy} style={BTN} onClick={() => onEdit(ed.confirm)}>Keep this grouping</button>}
@@ -95,13 +139,16 @@ export function BookBlotter() {
   useEffect(() => { load(); }, []);
   const onEdit = async (edit) => {
     setBusy(true); setNote(null);
+    let ok = false;
     try {
       const j = await postEdit(edit);
       setNote({ ok: true, text: j.rebuilt ? `Saved: ${(j.rows || []).map(r => r.id).join(", ") || edit.op}` : "Saved: the rows update at the next IBKR sync" });
       if (j.rows?.[0]?.id) setPick(j.rows[0].id);
       await load();
+      ok = true;
     } catch (e) { setNote({ ok: false, text: String(e.message || e) }); }
     setBusy(false);
+    return ok;
   };
   const grouped = useMemo(() => {
     const m = new Map();
@@ -127,7 +174,7 @@ export function BookBlotter() {
           <div style={LBL}>Positions</div><div style={{ color: C.mid }}>{d.counts.rows} from IBKR's statement of {d.asOf}</div>
           <div style={LBL}>Marks</div><div style={{ color: C.mid }}>IBKR close of {d.asOf}; live marks come with the switch-over</div>
           <div style={LBL}>vs IBKR live</div><div style={{ color: d.live?.ok ? C.green : C.amber }}>{d.live ? (d.live.ok ? "in step" : "differs: see Needs you") : "no live snapshot yet"}{d.live?.cashEquivalents?.length ? ` · ${d.live.cashEquivalents.join(", ")} in cash` : ""}</div>
-          <div style={LBL}>Book of record</div><div style={{ color: C.mid }}>the Console, until the switch-over</div>
+          <div style={LBL}>Book of record</div><div style={{ color: C.mid }}>{d.bookLive ? "this book: open positions from IBKR each sync" : "the Console, until the switch-over"}</div>
         </div>
       </Card>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: 14, alignItems: "start" }}>
@@ -135,7 +182,7 @@ export function BookBlotter() {
           {note && <div style={{ fontSize: 12.5, fontWeight: 700, color: note.ok ? C.green : C.red }}>{note.text}</div>}
           <Inbox items={d.inbox || []} onPick={setPick} onEdit={onEdit} busy={busy} />
         </div>
-        <Drawer row={row} onEdit={onEdit} busy={busy} />
+        <Drawer key={row?.id || "none"} row={row} sleeves={d.sleeves} onEdit={onEdit} busy={busy} />
       </div>
       <Card>
         <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap", alignItems: "center" }}>
