@@ -158,7 +158,7 @@ export function BookBlotter() {
     }
     return [...m.entries()].sort(([a], [b]) => String(a).localeCompare(String(b)));
   }, [d, by]);
-  const title = "Blotter · preview of the new book";
+  const title = "Blotter";
   if (err) return <Card><SLabel>{title}</SLabel><div style={{ color: C.amber, fontWeight: 700, fontSize: 12.5 }}>Could not load: {err}</div></Card>;
   if (!d) return <Card><SLabel>{title}</SLabel><div style={{ color: C.muted, fontSize: 12.5 }}>Loading…</div></Card>;
   if (!d.ok) return <Card><SLabel>{title}</SLabel><div style={{ color: C.mid, fontSize: 12.5 }}>{d.why}</div></Card>;
