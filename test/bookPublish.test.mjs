@@ -62,5 +62,16 @@ const consoleRows = [
   eq('an old row closed earlier, no contract ids and no mark: closed at cost, not left open', [p.closes, p.rows[0].fills.at(-1).price], [[{ id: 'ZZD-750P', why: 'at cost' }], 30]);
 }
 
+{
+  // The live run's own rows (one fill each, dated the statement day) and a note that keeps the
+  // real opening date: the date comes back, and a closed row is not left saying it is open.
+  const n = { ...emptyNotes(), singles: { '21': { id: 'ZZA-open', opened: '2026-09-17' } } };
+  const live1 = publishBook({ consoleRows: [row('ZZA-open', 'ZZA', 'long', [{ id: 'f0', date: '2026-12-21', side: 'buy', qty: 150, price: 20 }]),
+    row('ZZOLD-leg', 'ZZOLD', 'long', [{ id: 'f1', date: '2026-12-01', side: 'buy', qty: 2, price: 5 }], { mark: 4 })], notes: n, positions: [stk('21', 'ZZA', 150, 20)], trades: [], asOf: '2026-12-22', now: NOW });
+  const a = live1.rows.find(r => r.id === 'ZZA-open'), old = live1.rows.find(r => r.id === 'ZZOLD-leg');
+  eq('the opening date is the note\'s, not the statement day', [a.fills[0].date, a.opened], ['2026-09-17', '2026-09-17']);
+  eq('a row closed here reads closed, not open', old.derived.status, 'closed');
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);

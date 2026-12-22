@@ -12,7 +12,8 @@ const num = (x, d = 2) => (x == null || !Number.isFinite(x) ? "—" : x.toLocale
 const money = (x) => (x == null ? "—" : `${x < 0 ? "−" : "+"}${Math.abs(Math.round(x)).toLocaleString("en-US")}`);
 const pct = (x) => (x == null ? "—" : `${x < 0 ? "−" : "+"}${Math.abs(x).toFixed(1)}%`);
 const toneColor = (t) => (t === "alert" ? C.red : t === "warn" ? C.amber : C.mid);
-const GROUP_BY = [["group", "Type"], ["symbol", "Underlying"], ["expiry", "Expiry"]];
+const GROUP_BY = [["group", "Type"], ["pair", "Pair"], ["symbol", "Underlying"], ["expiry", "Expiry"]];
+const sumLine = (o) => Object.entries(o || {}).map(([c, v]) => `${money(v)} ${c}`).join(" · ") || "—";
 
 const BTN = { fontSize: 12, fontWeight: 700, padding: "4px 10px", borderRadius: 8, cursor: "pointer", border: "1.5px solid " + C.bdr, background: "transparent", color: C.text };
 async function postEdit(edit) {
@@ -69,7 +70,57 @@ function NoteForm({ row, sleeves, onEdit, busy, onDone }) {
   );
 }
 
-function Drawer({ row, sleeves, onEdit, busy }) {
+// A relative-value pair (lib/bookEdits.js op pair): the legs stay their own rows; this shows them
+// side by side with their P&L and net value added up, the pair's thesis, and links or unlinks.
+function PairBox({ row, rows, pairs, onEdit, busy }) {
+  const [open, setOpen] = useState(false);
+  const [other, setOther] = useState("");
+  const [name, setName] = useState("");
+  const [thesis, setThesis] = useState(null);
+  const input = { fontSize: 13, padding: "5px 8px", borderRadius: 7, border: "1.5px solid " + C.bdr, background: C.surf, color: C.text };
+  const p = row.pair ? (pairs || []).find(x => x.id === row.pair.id) : null;
+  if (p) return (
+    <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, fontSize: 13 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div style={LBL}>Pair · {p.name}</div>
+        <button id="pair-unpair" disabled={busy} style={BTN} onClick={() => window.confirm(`Unlink ${p.name}? Both rows stay as they are.`) && onEdit({ op: "unpair", id: p.id })}>Unpair</button>
+      </div>
+      {p.members.map(m => <div key={m.id} style={{ color: m.id === row.id ? C.text : C.mid }}>{m.label}{m.side === "short" ? " · short" : ""} {num(m.qty, 4)} · {money(m.pnl)} {m.currency}</div>)}
+      <div style={{ display: "grid", gridTemplateColumns: "6.5em minmax(0,1fr)", columnGap: 10, rowGap: 3, marginTop: 4 }}>
+        <div style={LBL}>P&amp;L</div><div style={{ color: C.text, fontWeight: 700 }}>{sumLine(p.pnl)}</div>
+        <div style={LBL}>Net value</div><div style={{ color: C.text }}>{sumLine(p.value)}</div>
+        <div style={LBL}>Thesis</div>
+        {thesis == null
+          ? <div style={{ color: p.thesis ? C.text : C.muted }}>{p.thesis || "none yet"} <button disabled={busy} style={{ ...BTN, marginLeft: 6 }} onClick={() => setThesis(p.thesis || "")}>Edit</button></div>
+          : <div><textarea id="pair-thesis" rows={2} value={thesis} onChange={e => setThesis(e.target.value)} style={{ ...input, width: "100%", boxSizing: "border-box" }} />
+              <button disabled={busy} style={{ ...BTN, background: C.text, color: C.surf, borderColor: C.text }} onClick={async () => { if (await onEdit({ op: "note", id: p.id, fields: { thesis: thesis.trim() } })) setThesis(null); }}>Save</button>
+              <button disabled={busy} style={{ ...BTN, marginLeft: 6 }} onClick={() => setThesis(null)}>Cancel</button></div>}
+      </div>
+    </div>
+  );
+  const choices = (rows || []).filter(r => r.id !== row.id && !r.pair);
+  return (
+    <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8 }}>
+      {!open ? <button id="pair-with" disabled={busy || !choices.length} style={BTN} onClick={() => setOpen(true)}>Pair with…</button> : (
+        <div style={{ display: "grid", gap: 6 }}>
+          <div style={LBL}>Pair {row.label} with</div>
+          <select id="pair-other" value={other} onChange={e => setOther(e.target.value)} style={input}>
+            <option value="">Choose a position</option>
+            {choices.map(r => <option key={r.id} value={r.id}>{r.label}{r.side === "short" ? " · short" : ""}</option>)}
+          </select>
+          <input id="pair-name" placeholder={`Name, e.g. ${row.symbol}/…`} value={name} onChange={e => setName(e.target.value)} style={input} />
+          <div style={{ display: "flex", gap: 6 }}>
+            <button id="pair-save" disabled={busy || !other} style={{ ...BTN, background: C.text, color: C.surf, borderColor: C.text }}
+              onClick={async () => { if (await onEdit({ op: "pair", ids: [row.id, other], name: name.trim() || undefined })) setOpen(false); }}>Pair</button>
+            <button disabled={busy} style={BTN} onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Drawer({ row, allRows, pairs, sleeves, onEdit, busy }) {
   // Keyed by row id where it is used, so picking another position closes the editor.
   const [editing, setEditing] = useState(false);
   if (!row) return null;
@@ -116,6 +167,7 @@ function Drawer({ row, sleeves, onEdit, busy }) {
           </div>
         )}
       </div>
+      <PairBox row={row} rows={allRows} pairs={pairs} onEdit={onEdit} busy={busy} />
       {(ed.confirm || ed.ungroup) && (
         <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
           {ed.confirm && <button disabled={busy} style={BTN} onClick={() => onEdit(ed.confirm)}>Keep this grouping</button>}
@@ -153,7 +205,7 @@ export function BookBlotter() {
   const grouped = useMemo(() => {
     const m = new Map();
     for (const r of d?.rows || []) {
-      const k = (by === "expiry" ? r.expiry || "No expiry" : r[by]) || "Other";
+      const k = (by === "expiry" ? r.expiry || "No expiry" : by === "pair" ? r.pair?.name || "Not paired" : r[by]) || "Other";
       m.set(k, [...(m.get(k) || []), r]);
     }
     return [...m.entries()].sort(([a], [b]) => String(a).localeCompare(String(b)));
@@ -182,7 +234,7 @@ export function BookBlotter() {
           {note && <div style={{ fontSize: 12.5, fontWeight: 700, color: note.ok ? C.green : C.red }}>{note.text}</div>}
           <Inbox items={d.inbox || []} onPick={setPick} onEdit={onEdit} busy={busy} />
         </div>
-        <Drawer key={row?.id || "none"} row={row} sleeves={d.sleeves} onEdit={onEdit} busy={busy} />
+        <Drawer key={row?.id || "none"} row={row} allRows={d.rows} pairs={d.pairs} sleeves={d.sleeves} onEdit={onEdit} busy={busy} />
       </div>
       <Card>
         <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -200,7 +252,7 @@ export function BookBlotter() {
                 <tr key={"g" + g}><td colSpan={7} style={{ ...td, ...LBL, background: alpha(C.bdr, 0x40) }}>{g} · {rs.length}</td></tr>,
                 ...rs.map(r => (
                   <tr key={r.id} onClick={() => setPick(r.id)} style={{ cursor: "pointer", background: row?.id === r.id ? alpha(C.blue, 0x12) : "transparent" }}>
-                    <td style={td}>{r.label}{r.side === "short" ? " · short" : ""}</td>
+                    <td style={td}>{r.label}{r.side === "short" ? " · short" : ""}{r.pair && by !== "pair" ? <span style={{ color: C.muted, fontSize: 12 }}> · {r.pair.name}</span> : null}</td>
                     <td style={tdn}>{num(r.qty, 4)}</td>
                     <td style={tdn}>{num(r.avg, 4)}</td>
                     <td style={tdn}>{num(r.mark, 4)}</td>

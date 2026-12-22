@@ -3097,6 +3097,8 @@ export function TradeConsole({ liveRegime, consensusRegime = null, creditDanger,
   // What the scheduled IBKR reconciliation last did. Server-owned: it arrives beside the console
   // rather than inside it, because a save replaces the console object wholesale.
   const [flexNote, setFlexNote] = useState(null);
+  // Book v2 writes the open rows from IBKR (api/flex-sync.js goLive): the console keeps the analytics and the notes.
+  const bookLive = !!flexNote?.live?.ok;
   // The IBKR statement's cash and cash equivalents at market (lib/flex.js cashBookOf).
   const [cashBook, setCashBook] = useState(null);
   // Named rollback points of the console (lib/routes/manual-entry.js consoleSnapshot) — names and times only.
@@ -3689,6 +3691,9 @@ export function TradeConsole({ liveRegime, consensusRegime = null, creditDanger,
     if (parsed.baseError || !parsed.symbol) { setAddErr(parsed.baseError || parsed.error); return; }
     if (addFill.state === "incomplete" || addFill.state === "invalid") return;   // the prompt is on screen
     const fq = addFill.state === "open" ? addFill.qty : null, fp = addFill.state === "open" ? addFill.price : null;
+    // BOOK V2 LIVE: a position is IBKR's to book. A fill typed here would be closed again by the next
+    // statement, so only a watch setup (no fill) can be added.
+    if (bookLive && fq != null) { setAddErr("Positions come from IBKR now: trade it and the next statement books it. Add it here without a fill to watch it."); return; }
     const sym = (resolved?.for === addSym && !resolved.unresolved ? resolved.symbol : addSym).toUpperCase();
     let made;
     if (addKind === "option" || addKind === "spread") {
@@ -4729,10 +4734,10 @@ export function TradeConsole({ liveRegime, consensusRegime = null, creditDanger,
           typed here are rewritten by the next statement. */}
       {flexNote?.live?.ok && (
         <div id="book2-live-note" style={{ fontSize: 12.5, color: C.mid, border: "1.5px solid " + C.bdr, borderRadius: 8, padding: "6px 10px", marginBottom: 8 }}>
-          <b style={{ color: C.text }}>Open positions come from IBKR</b> (statement {flexNote.asOf || ""}) · notes you edit here are kept · fills typed here are replaced at the next sync · grouping: Book › Blotter
+          <b style={{ color: C.text }}>Open positions come from IBKR</b> (statement {flexNote.asOf || ""}) · this page keeps the risk, sizing and history views · notes and levels you edit here are kept · positions, grouping and notes: Book › Blotter
         </div>
       )}
-      {flexNote && flexNote.at !== noteSeen && (flexNote.applied || flexNote.needsYou?.length || flexNote.discarded || flexNote.held) && (
+      {!bookLive && flexNote && flexNote.at !== noteSeen && (flexNote.applied || flexNote.needsYou?.length || flexNote.discarded || flexNote.held) && (
         <div style={{ padding: "10px 13px", borderRadius: 10, border: "1.5px solid " + (flexNote.needsYou?.length || flexNote.discarded ? C.aBdr : C.bdr), background: flexNote.needsYou?.length || flexNote.discarded ? C.aBg : C.surf }}>
           <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
             <b style={{ fontSize: 12.5, color: flexNote.needsYou?.length || flexNote.discarded ? C.amber : C.blue }}>
@@ -4898,7 +4903,7 @@ export function TradeConsole({ liveRegime, consensusRegime = null, creditDanger,
 
       {/* ── ONE-TIME CARRY-OVER ── the old trade sheet's fills, before it is retired. Gone entirely once
           marked done (21 Oct: the rollback strip it left behind is not needed; snapshots stay in the store). */}
-      {!settings.sheetReconciledAt && <FillAudit rows={rows} sheet={settings.brokerSheet || ""} setSheet={(v) => { setSettings(s => ({ ...s, brokerSheet: v })); touch(); }}
+      {!bookLive && !settings.sheetReconciledAt && <FillAudit rows={rows} sheet={settings.brokerSheet || ""} setSheet={(v) => { setSettings(s => ({ ...s, brokerSheet: v })); touch(); }}
         onAddFill={addBrokerFill} onAddRow={addBrokerRow}
         snapshots={snapshots} onSnapshot={takeSnapshot} onRestore={restoreSnapshot} onUndo={undoCarry}
         retired={!!settings.sheetReconciledAt}

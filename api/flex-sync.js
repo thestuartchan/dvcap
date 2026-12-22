@@ -65,7 +65,7 @@ async function shadowBook({ rows, statement, xml, asOf, write }) {
   if (write) {
     await kvSetJson(BOOK2_NOTES_KEY, notes);
     // The statement's lines ride along so an edit (lib/bookEdits.js) can rebuild the rows at once.
-    await kvSetJson(BOOK2_SHADOW_KEY, { at: new Date().toISOString(), asOf, summary, rows: b.rows, findings: b.findings, oldBook: cmp.diffs, positions: statement.positions });
+    await kvSetJson(BOOK2_SHADOW_KEY, { at: new Date().toISOString(), asOf, summary, rows: b.rows, findings: b.findings, oldBook: cmp.diffs, positions: statement.positions, pairs: notes.pairs || {} });
   }
   return { summary };
 }
@@ -87,7 +87,7 @@ async function goLive({ stored, rows, statement, xml, asOf }) {
   if (!ok) return { ok: false, why: 'Redis write failed: the old rows stand' };
   await kvSetJson(BOOK2_NOTES_KEY, pub.notes);
   await kvSetJson(BOOK2_PUBLISH_KEY, { at, asOf, baseline: pub.baseline, pulled: pub.pulled, closes: pub.closes });
-  if (shadow) await kvSetJson(BOOK2_SHADOW_KEY, { ...shadow, at, rows: pub.rows.filter(r => r.derived?.status === 'open'), findings: pub.findings, live: true });
+  if (shadow) await kvSetJson(BOOK2_SHADOW_KEY, { ...shadow, at, rows: pub.rows.filter(r => r.derived?.status === 'open'), findings: pub.findings, live: true, pairs: pub.notes.pairs || {} });
   return { ok: true, counts: pub.counts, pulled: pub.pulled.map(p => p.id), closed: pub.closes.map(c => `${c.id} (${c.why})`) };
 }
 const PENDING_TTL_S = 15 * 60;
@@ -104,7 +104,7 @@ import { editBook2 } from '../lib/bookEdits.js';
 import { publishBook } from '../lib/bookPublish.js';
 import { book2View } from '../lib/bookMcp.js';
 import { DESK_CHECKS_KEY, checksView } from '../lib/deskRules.js';
-import { flexFailureKind } from '../lib/flexStatus.js';
+import { flexTokenExpires, flexFailureKind } from '../lib/flexStatus.js';
 import { parseTrades, tradeSections, planTrades, applyPlan, verify, planTouches, summariseTrades, unrecordedTrades, dropCreatedAdds, partialBatch } from '../lib/flexTrades.js';
 import { fetchStatement, reconcile, summarise, summariseActionable, signatureOf, planAck, reconcilingFill, flexEnv, perfQueryId, perfFallbackQueryId, flexConfigured, isoDate, optionFindings, addLabel, cashBookOf, optionMarksOf, classOf, optionContractOf } from '../lib/flex.js';
 import { post, webhookFromEnv, privateWebhookFromEnv } from '../lib/discord.js';
@@ -465,7 +465,7 @@ export async function sync(origin, { apply = false, ack = [], trades = false, fr
     at: new Date().toISOString(),
     asOf,
     // The token's expiry, when Stu has written it down (lib/flexStatus.js warns 14 days ahead).
-    tokenExpires: String(process.env.IBKR_FLEX_TOKEN_EXPIRES || '').trim() || null,
+    tokenExpires: flexTokenExpires(),
     // Book v2 in shadow (lib/bookEngine.js): counts only.
     book2: book2 ? book2.summary : null,
     // The broker's NLV and its date, or why there is none (lib/flex.js navOf). This note is read
