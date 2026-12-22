@@ -49,6 +49,7 @@ const TickerPanel   = named(() => import("./TickerPanel.jsx"), "TickerPanel");
 const MlsPanel      = named(() => import("./MlsPanel.jsx"), "MlsPanel");
 const PerformancePanel = named(() => import("./PerformancePanel.jsx"), "PerformancePanel");
 const BookBlotter   = named(() => import("./BookBlotter.jsx"), "BookBlotter");
+const TodayPanel    = named(() => import("./TodayPanel.jsx"), "TodayPanel");
 const UaeIncomePanel = named(() => import("./UaeIncomePanel.jsx"), "UaeIncomePanel");
 const NoiseBandPanel = named(() => import("./NoiseBandPanel.jsx"), "NoiseBandPanel");
 const PlanView      = named(() => import("./PlanView.jsx"), "PlanView");
@@ -1450,7 +1451,7 @@ export default function App() {
 
         {/* ── THE BOOK VS SPY (src/PerformancePanel.jsx, lib/performance.js) ── */}
         {tab === "performance" && <PerformancePanel />}
-        {/* ── THE NEW BOOK, PREVIEW (src/BookBlotter.jsx, lib/bookBlotter.js): revamp Phase 2 ── */}
+        {/* ── THE NEW BOOK (src/BookBlotter.jsx, lib/bookBlotter.js): revamp Phase 2 ── */}
         {tab === "blotter" && <BookBlotter />}
         {/* ── THE UAE DIVIDEND BASKET (src/UaeIncomePanel.jsx, lib/uaeIncome.js) ── */}
         {tab === "uae" && <UaeIncomePanel />}
@@ -1486,6 +1487,8 @@ export default function App() {
         )}
 
         {/* ── DAILY OVERVIEW ── */}
+        {/* ── TODAY (revamp Phase 3): what needs Stu and where the book stands, above the read ── */}
+        {tab === "global" && <TodayPanel onOpenBlotter={() => setTab("blotter")} />}
         {tab === "global" && (
           <GlobalPlaybook
             /* The stance card runs the regime guard client-side. The MEASURED state: the combined

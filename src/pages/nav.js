@@ -26,8 +26,8 @@ export const PAGES = Object.freeze([
     { id: "calendar",  label: "📅 Calendar" },
   ] },
   { id: "book",     label: "Book",        title: "The book: positions, plan, hedges, income and performance", tabs: [
+    { id: "blotter",   label: "🧾 Blotter" },
     { id: "console",   label: "🎚️ Console" },
-    { id: "blotter",   label: "🧾 Blotter (preview)" },
     { id: "plan",      label: "🎯 Plan"   },
     { id: "insurance", label: "🛡️ Hedges" },
     { id: "income",    label: "💰 Income" },
