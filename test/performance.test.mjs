@@ -159,5 +159,13 @@ const near = (n, g, w, tol = 1e-9) => eq(`${n} (${g} ≈ ${w})`, g != null && Ma
   eq('a flagged month lists its flows as shares of NAV, never amounts', a.flowList, [{ date: '2026-12-01', kind: 'transfer', pct: 0.3 }]);
 }
 
+{
+  const { monthAudit } = await import('../lib/performanceStore.js');
+  // A deposit recorded, IBKR's money field at 0, all three returns agreeing: no flag.
+  const nav = [{ date: '2026-11-30', total: 1000 }, { date: '2026-12-01', total: 1100 }];
+  const p = { ok: true, months: [{ month: '2026-12', book: 0, flows: 100 }], daily: [{ date: '2026-12-01', r: 0, flow: 100 }] };
+  eq('three returns agreeing silence a money-field mismatch', monthAudit(p, { nav, mtm: { months: { '2026-12': { cin: { twr: 0, flows: 0 } } } } })[0].flags, []);
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);
