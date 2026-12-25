@@ -151,5 +151,13 @@ const near = (n, g, w, tol = 1e-9) => eq(`${n} (${g} ≈ ${w})`, g != null && Ma
   eq('a transfer also listed as a withdrawal counts once; a transfer alone counts', parseCashFlows(x).map(f => [f.date, f.amount, f.kind]), [['2026-11-25', -5000, 'deposit/withdrawal'], ['2026-10-15', 7000, 'transfer']]);
 }
 
+{
+  const { monthAudit } = await import('../lib/performanceStore.js');
+  const nav = [{ date: '2026-11-30', total: 1000 }, { date: '2026-12-01', total: 1300 }];
+  const p = { ok: true, months: [{ month: '2026-12', book: 0.3, flows: 0 }], daily: [{ date: '2026-12-01', r: 0.3, flow: 0 }] };
+  const a = monthAudit(p, { nav, mtm: { months: { '2026-12': { cin: { twr: 0, flows: 300 } } } }, flows: [{ id: 't:1', date: '2026-12-01', amount: 300, kind: 'transfer' }] })[0];
+  eq('a flagged month lists its flows as shares of NAV, never amounts', a.flowList, [{ date: '2026-12-01', kind: 'transfer', pct: 0.3 }]);
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);
