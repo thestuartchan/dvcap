@@ -167,6 +167,25 @@ function Drawer({ row, allRows, pairs, sleeves, onEdit, busy }) {
           </div>
         )}
       </div>
+      {/* The plan staged for it (matched by contract) and its last closed trades from the journal. */}
+      <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, fontSize: 13 }}>
+        <div style={LBL}>Plan</div>
+        {!row.plan ? <div style={{ color: C.muted }}>No staged plan matches it.</div> : (
+          <div style={{ display: "grid", gridTemplateColumns: "6.5em minmax(0,1fr)", columnGap: 10, rowGap: 3, marginTop: 4 }}>
+            <div style={LBL}>State</div><div style={{ color: C.text }}>{row.plan.state}{row.plan.source ? ` · ${row.plan.source}` : ""}</div>
+            {row.plan.thesis && [<div key="t" style={LBL}>Thesis</div>, <div key="tv" style={{ color: C.text }}>{row.plan.thesis}</div>]}
+            {row.plan.stop != null && [<div key="s" style={LBL}>Stop</div>, <div key="sv" style={{ color: C.text }}>{num(row.plan.stop, 4)}</div>]}
+            {row.plan.tp != null && [<div key="p" style={LBL}>Target</div>, <div key="pv" style={{ color: C.text }}>{num(row.plan.tp, 4)}</div>]}
+            {row.plan.wrongIf != null && [<div key="w" style={LBL}>Wrong if</div>, <div key="wv" style={{ color: C.text }}>{typeof row.plan.wrongIf === "object" ? (row.plan.wrongIf.text || `${row.plan.wrongIf.symbol || ""} ${row.plan.wrongIf.level ?? ""}`) : num(row.plan.wrongIf, 4)}</div>]}
+            {row.plan.timeStop && [<div key="d" style={LBL}>Time stop</div>, <div key="dv" style={{ color: C.text }}>{row.plan.timeStop}</div>]}
+          </div>
+        )}
+      </div>
+      <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, fontSize: 13 }}>
+        <div style={LBL}>Journal · last 90 days</div>
+        {!row.journal?.length ? <div style={{ color: C.muted }}>No closed trades in {row.symbol}.</div>
+          : row.journal.map((j, i) => <div key={i} style={{ color: C.mid }}>{j.closedAt} · {j.kind || "trade"} · {j.label} · <span style={{ color: j.pnl == null ? C.muted : j.pnl >= 0 ? C.green : C.red }}>{money(j.pnl)} USD</span>{j.r != null ? ` · ${j.r >= 0 ? "+" : "−"}${Math.abs(j.r).toFixed(1)}R` : ""}</div>)}
+      </div>
       <PairBox row={row} rows={allRows} pairs={pairs} onEdit={onEdit} busy={busy} />
       {(ed.confirm || ed.ungroup) && (
         <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>

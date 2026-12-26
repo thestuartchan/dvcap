@@ -44,5 +44,15 @@ eq('a row without a mark has no P&L, not a zero', blotterRow({ id: 'a', symbol: 
   eq('a row says its sleeve (none: by type)', v.rows[0].sleeve, null);
 }
 
+{
+  // A staged plan whose contracts the spread holds, and two closed trades in the same name.
+  const plans = { p1: { id: 'p1', state: 'filled', filledAt: '2026-12-01', thesis: 'made-up', stop: 3, legs: [{ kind: 'option', symbol: 'ZZT', right: 'P', strike: 100, expiry: '2027-03-19', side: 'long', ratio: 1 }, { kind: 'option', symbol: 'ZZT', right: 'P', strike: 90, expiry: '2027-03-19', side: 'short', ratio: 1 }], qty: 2 } };
+  const journal = [{ symbol: 'ZZT', closedAt: '2026-11-02T20:00:00Z', kind: 'swing', pnlUsd: 120, r: 0.6 }, { symbol: 'ZZT', closedAt: '2026-12-02T20:00:00Z', kind: 'day', pnlUsd: -40, r: -0.2 }, { symbol: 'ZZX', closedAt: '2026-12-03', pnlUsd: 5 }];
+  const v = blotterView({ rows: b.rows, findings: [], asOf: '2026-12-18' }, { plans, journal });
+  const sp = v.rows.find(r => r.legs.length === 2);
+  eq('the drawer gets the plan its contracts match', [sp.plan?.id, sp.plan?.thesis], ['p1', 'made-up']);
+  eq('…and its name\'s last closed trades, newest first', sp.journal.map(j => [j.closedAt, j.pnl]), [['2026-12-02', -40], ['2026-11-02', 120]]);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
