@@ -1,5 +1,6 @@
 // test/goCommands.test.mjs — the Go bar's line → view (lib/goCommands.js).
-import { GO_FUNCTIONS, parseGo, suggestGo, pushRecent } from '../lib/goCommands.js';
+import { GO_FUNCTIONS, parseGo, suggestGo, pushRecent, viewFromHash, hashForView } from '../lib/goCommands.js';
+import { VIEWS } from '../src/pages/nav.js';
 
 let pass = 0, fail = 0;
 const eq = (n, g, w) => { const a = JSON.stringify(g), b = JSON.stringify(w);
@@ -39,6 +40,18 @@ eq('the price feed\'s spellings are tickers: index, future, share class, crypto,
 eq('beside DES or GEX a word that is also a code is the ticker', [go('SM DES'), go('des cal'), go('ECO GEX')], [['ticker', 'SM'], ['ticker', 'CAL'], ['gex', 'ECO']]);
 eq('but two ticker views together are nothing', go('DES GEX'), null);
 eq('a code alone is still the code', [go('SM'), go('CAL')], [['street', null], ['calendar', null]]);
+
+// ── LINKS (26 Dec 2026): the address bar's hash opens a view ──
+eq('every tab in the nav is reachable from the Go bar', VIEWS.map(v => v.id).filter(id => !GO_FUNCTIONS.some(f => f.tab === id)), []);
+const hv = (h) => { const r = viewFromHash(h); return r && [r.tab, r.symbol, r.anchor]; };
+eq('a tab id opens its view', [hv('#blotter'), hv('#performance'), hv('#health')], [['blotter', null, null], ['performance', null, null], ['health', null, null]]);
+eq('a symbol rides along on the views that take one', [hv('#gex/qqq'), hv('#ticker/XYZ-B'), hv('#blotter/XYZ')], [['gex', 'QQQ', null], ['ticker', 'XYZ-B', null], ['blotter', null, null]]);
+eq('old names from the nine-page nav still land', [hv('#positions'), hv('#console'), hv('#risk'), hv('#street'), hv('#hedges')],
+  [['blotter', null, null], ['console', null, null], ['console', null, null], ['street', null, null], ['insurance', null, null]]);
+eq('a Go-bar line works too, anchors included', [hv('#QQQ+GEX'), hv('#hand'), hv('#XYZ')], [['gex', 'QQQ', null], ['health', null, 'hand-entry'], ['ticker', 'XYZ', null]]);
+eq('nothing, nonsense or junk opens Today', [hv(''), hv('#'), hv('#zzz/yyy/qqq'), hv('#%E0%A4%A'), hv('#' + 'x'.repeat(60))], [null, null, null, null, null]);
+eq('the hash written for a view', [hashForView('blotter'), hashForView('gex', 'qqq'), hashForView('blotter', 'XYZ'), hashForView('nope')], ['#blotter', '#gex/QQQ', '#blotter', '']);
+eq('what is written reads back as the same view', ['blotter', 'uae', 'noiseband', 'global'].map(t => viewFromHash(hashForView(t))?.tab), ['blotter', 'uae', 'noiseband', 'global']);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

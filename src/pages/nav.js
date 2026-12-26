@@ -9,8 +9,9 @@
 // Markets holds every read of the market (state, drivers, ratios, gamma, one ticker, the calendar).
 // Book holds everything about the positions (the console, the new blotter, plan, hedges, income,
 // performance). Rules & Alerts moved to Ops beside data health; each position's own rules live in
-// its drawer on the Book blotter. Every view keeps its id, so the Go bar (lib/goCommands.js), the
-// error boundary and any saved link still land where they did.
+// its drawer on the Book blotter. Every view keeps its id, so the Go bar (lib/goCommands.js) and the
+// error boundary still land where they did. The address bar carries the open view as #<id>
+// (lib/goCommands.js viewFromHash), and old names (#positions, #risk) resolve through the Go bar.
 //
 // `dot: true` marks the page whose pill carries the data-health dot (green / amber / red).
 export const PAGES = Object.freeze([
