@@ -99,16 +99,16 @@ eq('class shares map to Yahoo symbols', [yahooSym('BRKB'), yahooSym('BFB'), yaho
   const store = {};
   const kv = { configured: () => true, get: async k => store[k] ?? null, set: async (k, v) => { store[k] = v; return true; }, lock: async () => true, del: async () => true };
   const failing = async () => ({ status: 404, ok: false });
-  const r = await runMls({ fetchImpl: failing, kv, now: Date.parse('2026-11-04T22:00:00Z') });
+  const r = await runMls({ pauseMs: 0, fetchImpl: failing, kv, now: Date.parse('2026-11-04T22:00:00Z') });
   eq('no SPY bars: nothing replayed', [r.ok, /SPY/.test(r.reason)], [false, true]);
   const spyOnly = async (url) => /SPY/.test(url)
     ? { status: 200, ok: true, json: async () => ({ chart: { result: [{ timestamp: [Date.parse('2026-11-04T14:30:00Z') / 1000], meta: { gmtoffset: 0 }, indicators: { quote: [{ open: [1], high: [1], low: [1], close: [1] }] } }] } }) }
     : { status: 404, ok: false };
-  const r2 = await runMls({ fetchImpl: spyOnly, kv, now: Date.parse('2026-11-04T22:00:00Z') });
+  const r2 = await runMls({ pauseMs: 0, fetchImpl: spyOnly, kv, now: Date.parse('2026-11-04T22:00:00Z') });
   eq('members missing: nothing traded, nothing stored', [r2.ok, /members loaded/.test(r2.reason), store['dvcap:mls:paper:v1']], [false, true, undefined]);
   // Every name loads, but Yahoo's bars stop the session before the one that has settled (26 Oct).
   const behind = async () => ({ status: 200, ok: true, json: async () => ({ chart: { result: [{ timestamp: [Date.parse('2026-11-03T14:30:00Z') / 1000], meta: { gmtoffset: 0 }, indicators: { quote: [{ open: [1], high: [1], low: [1], close: [1] }] } }] } }) });
-  const r3 = await runMls({ fetchImpl: behind, kv, now: Date.parse('2026-11-04T22:00:00Z') });
+  const r3 = await runMls({ pauseMs: 0, fetchImpl: behind, kv, now: Date.parse('2026-11-04T22:00:00Z') });
   eq('bars that stop before the settled session: a failure, nothing stored', [r3.ok, /end 2026-11-03, before the settled session 2026-11-04/.test(r3.reason), store['dvcap:mls:paper:v1']], [false, true, undefined]);
 }
 

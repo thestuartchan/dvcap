@@ -37,6 +37,20 @@ export default defineConfig([
     rules: { 'no-unused-vars': UNUSED },
   },
 
+  // ONE FILE, ONE EXEMPTION (26 Dec 2026). The React Compiler rules analyse each component as a
+  // whole, and src/TradeConsole.jsx (≈6,000 lines; PositionRow, PositionSizer and the console
+  // itself run to hundreds of lines each) cost 23 s of a 38 s lint, on every build. Its trade-entry
+  // half is retired since the book became IBKR's (22 Dec) and is due out in the clean-up (revamp
+  // Phase 5), which splits what stays. Until then this file keeps the two hook rules that catch
+  // real bugs (rules-of-hooks, exhaustive-deps) and skips the compiler's. Remove this block then.
+  {
+    files: ['src/TradeConsole.jsx'],
+    // Its inline set-state-in-effect disables stay, for the day this block goes.
+    linterOptions: { reportUnusedDisableDirectives: 'off' },
+    rules: Object.fromEntries(['static-components', 'use-memo', 'preserve-manual-memoization', 'incompatible-library', 'immutability', 'globals', 'refs',
+      'set-state-in-effect', 'error-boundaries', 'purity', 'set-state-in-render', 'unsupported-syntax', 'config', 'gating'].map(r => [`react-hooks/${r}`, 'off'])),
+  },
+
   // Serverless routes, the edge middleware, build scripts and tests. Node, not a browser.
   {
     files: ['api/**/*.js', 'scripts/**/*.mjs', 'test/**/*.mjs', 'middleware.js', '*.config.js'],
