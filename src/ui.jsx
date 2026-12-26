@@ -85,6 +85,24 @@ export class TabErrorBoundary extends Component {
   }
 }
 
+// ── EXPLAINER GRID ───────────────────────────────────────────────────────────
+// A card's explainer is a compact grid of labelled rows, never a sentence-long description of the
+// rules (CLAUDE.md). It was hand-built in a dozen panels, each with its own label size, weight and
+// case, so the same kind of note looked different on every page. One shell now: label → value.
+// rows: [label, value, colour?] (a value may be any node); falsy rows are skipped, so a caller can
+// write `cond && [...]`. muted dims the values for a glossary under a table.
+const EXPLAIN_LABEL = { fontSize: 10.5, fontWeight: 800, color: C.lbl, textTransform: "uppercase", letterSpacing: 0.4, paddingTop: 1 };
+export function Explainer({ rows, size = 12, rowGap = 3, muted = false, style }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 12, rowGap, fontSize: size, lineHeight: 1.45, ...style }}>
+      {(rows || []).filter(Boolean).map(([k, v, color], i) => [
+        <div key={`k${i}`} style={EXPLAIN_LABEL}>{k}</div>,
+        <div key={`v${i}`} style={{ color: color || (muted ? C.muted : C.mid), minWidth: 0 }}>{v}</div>,
+      ])}
+    </div>
+  );
+}
+
 // ── Unified metric card ──────────────────────────────────────────────────────
 // ONE shell for every metric group (Macro, Cross-Asset, Indices, Names, Korea gate) so
 // styling cannot drift between sections and nothing renders as a floating label-value pair.

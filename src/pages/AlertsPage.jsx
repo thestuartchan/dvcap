@@ -4,7 +4,7 @@
 // Data: /api/tradecard?alerts=1, behind the login (it carries book symbols and levels).
 import { useEffect, useMemo, useState } from "react";
 import { C, alpha } from "../theme.js";
-import { Card, SLabel } from "../ui.jsx";
+import { Card, SLabel, Explainer } from "../ui.jsx";
 import { STATUS } from "../../lib/status.js";
 import { dubaiEtStamp } from "../../lib/timeFmt.js";
 
@@ -130,19 +130,16 @@ export function AlertsPage() {
       {/* ── WHERE EACH KIND GOES ── */}
       <Card>
         <SLabel>Where alerts go</SLabel>
-        <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 12, rowGap: 6, fontSize: 12.5, lineHeight: 1.45 }}>
-          {Object.entries(d.sources).map(([id, s]) => {
+        <Explainer size={12.5} rowGap={6} rows={Object.entries(d.sources).map(([id, s]) => {
             const ch = d.channels.find(c => c.id === s.channel);
-            return [
-              <div key={id} style={{ fontSize: 10.5, fontWeight: 800, color: C.lbl, textTransform: "uppercase", letterSpacing: 0.4, paddingTop: 2 }}>{s.label}</div>,
-              <div key={id + "v"} style={{ color: C.mid }}>
+            return [s.label, (
+              <span key={id}>
                 <b style={{ color: C.text }}>{ch?.label}</b> ({ch?.who}){ch && !ch.set ? <span style={{ color: STATUS.DANGER.color, fontWeight: 700 }}> · webhook not set</span> : null}
                 <span style={{ color: C.muted }}> · checked {s.checked} · fires on {s.rules}</span>
                 {d.week?.[id] ? <span style={{ color: C.muted, background: alpha(C.blue, 0x10), borderRadius: 4, padding: "0 5px", marginLeft: 6 }}>{d.week[id].sent} sent this week</span> : null}
-              </div>,
-            ];
-          })}
-        </div>
+              </span>
+            )];
+          })} />
       </Card>
     </div>
   );

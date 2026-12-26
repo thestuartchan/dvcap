@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { ResponsiveContainer, LineChart, Line, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { C } from "./theme.js";
-import { Card, SLabel } from "./ui.jsx";
+import { Card, SLabel, Explainer } from "./ui.jsx";
 
 const pct = (x, d = 1) => (x == null || !Number.isFinite(x) ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(d)}%`);
 const usd = (x) => (x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(Math.round(x)).toLocaleString("en-US")}`);
@@ -35,8 +35,7 @@ export function PerformancePanel() {
   if (!d) return <Card><SLabel>{title}</SLabel><div style={{ color: C.muted, fontSize: 12.5 }}>Loading…</div></Card>;
   const q = d.quality || {};
   const qualityGrid = (
-    <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 12, rowGap: 3, fontSize: 12, lineHeight: 1.45 }}>
-      {[
+    <Explainer rows={[
         ["History", q.first ? `${q.first} → ${q.last} · ${q.days} NAV day${q.days === 1 ? "" : "s"}` : "none yet"],
         ["Gaps", q.missingDays ? `${q.missingDays} business day${q.missingDays === 1 ? "" : "s"} with no NAV row (latest ${q.missingSample?.join(", ")})` : "none"],
         ["Flows", `${q.flows ?? 0} deposit/withdrawal${q.flows === 1 ? "" : "s"} recorded${q.cashSection === false ? " · Cash Transactions section missing" : ""}${q.transfersSection === false ? " · Transfers section missing: money moved between accounts reads as return" : ""}`],
@@ -45,11 +44,7 @@ export function PerformancePanel() {
         ["Sleeves", q.mtmSection === false ? "the Flex query has no Mark-to-Market Performance Summary section — tick it to split P&L by sleeve" : q.mtmMonths ? `${q.mtmMonths} month${q.mtmMonths === 1 ? "" : "s"} read from IBKR's per-instrument P&L · Other = interest, dividends as cash, fees, FX, unmatched` : "read month by month after the NAV history is in"],
         ["Backfill", d.backfill ? `last read ${d.backfill.from} → ${d.backfill.to} (${d.backfill.days} days)` : `history fills back to ${d.start || "the start"} on weekdays (13:40 / 19:40 UTC)`],
         ["Method", "time-weighted, daily, Modified Dietz · deposits and withdrawals taken out · dividends, interest and fees kept in"],
-      ].map(([k, v]) => [
-        <div key={k} style={{ ...LBL, paddingTop: 1 }}>{k}</div>,
-        <div key={k + "v"} style={{ color: (k === "Check" && q.suspectDays?.length) || (k === "Flows" && (q.cashSection === false || q.transfersSection === false)) || (k === "Sleeves" && q.mtmSection === false) ? C.amber : C.mid }}>{v}</div>,
-      ])}
-    </div>
+      ].map(([k, v]) => [k, v, (k === "Check" && q.suspectDays?.length) || (k === "Flows" && (q.cashSection === false || q.transfersSection === false)) || (k === "Sleeves" && q.mtmSection === false) ? C.amber : null])} />
   );
   if (!d.ok) return <Card><SLabel>{title}</SLabel><div style={{ color: C.mid, fontSize: 12.5, marginBottom: 10 }}>{d.why}</div>{qualityGrid}</Card>;
   const m = d.month, y = d.ytd, inc = d.inception, rk = d.risk;

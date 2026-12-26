@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { C } from "./theme.js";
-import { Card, SLabel } from "./ui.jsx";
+import { Card, SLabel, Explainer } from "./ui.jsx";
 
 const pct = (x, d = 1) => (x == null || !Number.isFinite(x) ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(d)}%`);
 const usd = (x) => (x == null ? "—" : `$${Math.round(x).toLocaleString("en-US")}`);
@@ -42,12 +42,7 @@ export function MlsPanel() {
   ];
   const head = (
     <div style={{ marginBottom: 12 }}>
-      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 12, rowGap: 3, fontSize: 12, lineHeight: 1.45 }}>
-        {rows.map(([k, v]) => [
-          <div key={k} style={{ fontSize: 10.5, fontWeight: 800, color: C.lbl, textTransform: "uppercase", letterSpacing: 0.4, paddingTop: 1 }}>{k}</div>,
-          <div key={k + "v"} style={{ color: C.mid }}>{v}</div>,
-        ])}
-      </div>
+      <Explainer rows={rows} />
       <div style={{ fontSize: 12, color: C.muted, marginTop: 8 }}>
         <b style={{ color: C.text }}>Backtest 2008–26:</b> <b style={{ color: C.green }}>17.2%/yr</b>, worst DD −22% · SPY 11.2%/yr, −52%
       </div>
