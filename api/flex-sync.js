@@ -101,6 +101,7 @@ import { buildBook, migrateRows, compareBooks, BOOK2_NOTES_KEY, BOOK2_SHADOW_KEY
 import { bookContracts, IBKR_POSITIONS_KEY } from '../lib/ibkrPositions.js';
 import { blotterView } from '../lib/bookBlotter.js';
 import { editBook2 } from '../lib/bookEdits.js';
+import { PLANS_KEY } from '../lib/plans.js';
 import { publishBook } from '../lib/bookPublish.js';
 import { book2View } from '../lib/bookMcp.js';
 import { DESK_CHECKS_KEY, checksView } from '../lib/deskRules.js';
@@ -135,7 +136,7 @@ import { etfFlowsRoute } from '../lib/etfFlows.js';
 import { uwHistoryRoute } from '../lib/uwHistory.js';
 import { headlinesRoute } from '../lib/weekendHeadlines.js';
 import { journalOrdersFromFlex } from '../lib/dayTradeJournal.js';
-import { buildFromStatement, keepTodayOrders } from '../lib/journalBook.js';
+import { buildFromStatement, keepTodayOrders, readTradeJournal } from '../lib/journalBook.js';
 import { readJournal } from '../lib/journalStore.js';
 import { kvSetNxEx } from '../lib/kv.js';
 import HOLIDAYS from '../data/holidays.json' with { type: 'json' };
@@ -897,9 +898,10 @@ export default async function handler(req, res) {
   if (String(req.query?.book2 ?? '') === '1') {
     res.setHeader('Cache-Control', 'private, no-store');
     try {
-      const [shadow, checks, ibkr] = await Promise.all([kvGetJson(BOOK2_SHADOW_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null), kvGetJson(IBKR_POSITIONS_KEY).catch(() => null)]);
+      const [shadow, checks, ibkr, plansDoc, jr] = await Promise.all([kvGetJson(BOOK2_SHADOW_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null), kvGetJson(IBKR_POSITIONS_KEY).catch(() => null),
+        kvGetJson(PLANS_KEY).catch(() => null), readTradeJournal({ from: new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10) }).catch(() => null)]);
       const live = shadow ? book2View(shadow, ibkr, new Date().toISOString())?.recon || null : null;
-      return res.status(200).json({ ...blotterView(shadow, { checks: checksView(checks), recon: live }), live: live ? { at: live.at, ok: live.ok, cashEquivalents: live.cashEquivalents || [] } : null });
+      return res.status(200).json({ ...blotterView(shadow, { checks: checksView(checks), recon: live, plans: plansDoc?.plans || null, journal: jr?.ok ? (jr.entries || []) : [] }), live: live ? { at: live.at, ok: live.ok, cashEquivalents: live.cashEquivalents || [] } : null });
     } catch { console.error('book2 view failed'); return res.status(200).json({ ok: false, why: 'the new book could not be read' }); }
   }
   if (String(req.query?.tcpeek ?? '') === '1') {
