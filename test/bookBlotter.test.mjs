@@ -1,7 +1,7 @@
 // test/bookBlotter.test.mjs — the Book page's blotter and inbox from Book v2's rows (revamp Phase 2, 19 Dec 2026).
 // Made-up tickers and sizes only.
 import { buildBook } from '../lib/bookEngine.js';
-import { blotterView, blotterRow } from '../lib/bookBlotter.js';
+import { blotterView, blotterRow, deskRuleList } from '../lib/bookBlotter.js';
 let pass = 0, fail = 0;
 const eq = (n, g, w) => { const ok = JSON.stringify(g) === JSON.stringify(w); console.log(`${ok ? '✅' : '❌'} ${n}` + (ok ? '' : `  got ${JSON.stringify(g)} want ${JSON.stringify(w)}`)); ok ? pass++ : fail++; };
 
@@ -52,6 +52,21 @@ eq('a row without a mark has no P&L, not a zero', blotterRow({ id: 'a', symbol: 
   const sp = v.rows.find(r => r.legs.length === 2);
   eq('the drawer gets the plan its contracts match', [sp.plan?.id, sp.plan?.thesis], ['p1', 'made-up']);
   eq('…and its name\'s last closed trades, newest first', sp.journal.map(j => [j.closedAt, j.pnl]), [['2026-12-02', -40], ['2026-11-02', 120]]);
+}
+
+// ── each rule in its own words in the drawer (p3-3, 26 Dec 2026) ──
+{
+  const desk = { positions: [{ deskId: 'd1', dvcapId: spreadId, rules: [
+    { id: 'tp', kind: 'tp', text: 'Take profit at spread 9.00', level: 9, cond: 'cross_up', source: 'stu' },
+    { id: 'stop', kind: 'stop', text: 'Weekly close above 120', level: 120, cond: 'weekly_close_above', source: 'stu' },
+    { id: 'new', kind: 'review', text: 'Review before expiry', level: null, cond: 'date 2027-03-01', source: 'draft' }] }] };
+  const w = blotterView(shadow, { checks, desk }), r = w.rows.find(x => x.id === spreadId);
+  eq('a judged rule carries its words and its state', r.rules.list.find(x => x.id === 'tp'), { id: 'tp', kind: 'tp', text: 'Take profit at spread 9.00', level: 9, cond: 'cross_up', source: 'stu', state: 'hit', note: 'value above target' });
+  eq('a rule written but not judged yet shows with no state; one judged but not in the mirror keeps its id',
+    [r.rules.list.find(x => x.id === 'new').state, r.rules.list.find(x => x.id === 'time').text, r.rules.total], [null, '', 4]);
+  eq('the inbox names the rule by its words', w.inbox.find(i => i.tag === 'Rule hit').text.includes('Take profit at spread 9.00'), true);
+  eq('counts stay the judged states', [r.rules.hit, r.rules.due], [1, 1]);
+  eq('no mirror: the judged rules as before', deskRuleList([{ id: 'a', state: 'ok', note: 'n' }]).map(x => [x.id, x.state, x.text]), [['a', 'ok', '']]);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

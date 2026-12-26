@@ -149,10 +149,21 @@ function Drawer({ row, allRows, pairs, sleeves, onEdit, busy }) {
       )}
       <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8 }}>
         <div style={LBL}>Rules · {row.rules.total}</div>
-        {!row.rules.total && <div style={{ fontSize: 13, color: C.muted }}>None on the Desk.</div>}
-        {row.rules.list.map(r => (
-          <div key={r.id} style={{ fontSize: 13, color: r.state === "hit" ? C.red : r.state === "due" || r.state === "near" ? C.amber : C.mid }}>{r.id}: {r.state} · {r.note}</div>
-        ))}
+        {!row.rules.total && <div style={{ fontSize: 13, color: C.muted }}>None on the Position Desk.</div>}
+        {row.rules.list.map(r => {
+          const tone = r.state === "hit" ? C.red : r.state === "due" || r.state === "near" ? C.amber : r.state === "ok" ? C.green : C.muted;
+          return (
+            <div key={r.id} style={{ display: "grid", gridTemplateColumns: "4.5em minmax(0,1fr)", columnGap: 8, fontSize: 13, marginTop: 4 }}>
+              <div style={{ ...LBL, color: tone, paddingTop: 2 }}>{r.state || "not checked"}</div>
+              <div style={{ minWidth: 0 }}>
+                <span style={{ color: r.source === "draft" ? C.muted : C.text }}>{r.kind ? <b style={{ textTransform: "uppercase", fontSize: 11, color: C.lbl, marginRight: 6 }}>{r.kind}</b> : null}{r.text || r.id}</span>
+                {r.source === "draft" && <span style={{ fontSize: 11, color: C.muted }}> · draft</span>}
+                {r.note && <div style={{ fontSize: 12, color: tone === C.muted ? C.muted : C.mid }}>{r.note}</div>}
+              </div>
+            </div>
+          );
+        })}
+        {row.rules.total > 0 && <div style={{ fontSize: 11.5, color: C.muted, marginTop: 6 }}>Written on the Position Desk · judged by dvcap at 16:20 New York</div>}
       </div>
       <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, fontSize: 13, color: C.mid }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>

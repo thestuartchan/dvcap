@@ -104,7 +104,7 @@ import { editBook2 } from '../lib/bookEdits.js';
 import { PLANS_KEY } from '../lib/plans.js';
 import { publishBook } from '../lib/bookPublish.js';
 import { book2View } from '../lib/bookMcp.js';
-import { DESK_CHECKS_KEY, checksView } from '../lib/deskRules.js';
+import { DESK_CHECKS_KEY, DESK_RULES_KEY, checksView } from '../lib/deskRules.js';
 import { flexTokenExpires, flexFailureKind } from '../lib/flexStatus.js';
 import { parseTrades, tradeSections, planTrades, applyPlan, verify, planTouches, summariseTrades, unrecordedTrades, dropCreatedAdds, partialBatch } from '../lib/flexTrades.js';
 import { fetchStatement, reconcile, summarise, summariseActionable, signatureOf, planAck, reconcilingFill, flexEnv, perfQueryId, perfFallbackQueryId, flexConfigured, isoDate, optionFindings, addLabel, cashBookOf, optionMarksOf, classOf, optionContractOf } from '../lib/flex.js';
@@ -898,10 +898,10 @@ export default async function handler(req, res) {
   if (String(req.query?.book2 ?? '') === '1') {
     res.setHeader('Cache-Control', 'private, no-store');
     try {
-      const [shadow, checks, ibkr, plansDoc, jr] = await Promise.all([kvGetJson(BOOK2_SHADOW_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null), kvGetJson(IBKR_POSITIONS_KEY).catch(() => null),
-        kvGetJson(PLANS_KEY).catch(() => null), readTradeJournal({ from: new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10) }).catch(() => null)]);
+      const [shadow, checks, ibkr, plansDoc, jr, desk] = await Promise.all([kvGetJson(BOOK2_SHADOW_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null), kvGetJson(IBKR_POSITIONS_KEY).catch(() => null),
+        kvGetJson(PLANS_KEY).catch(() => null), readTradeJournal({ from: new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10) }).catch(() => null), kvGetJson(DESK_RULES_KEY).catch(() => null)]);
       const live = shadow ? book2View(shadow, ibkr, new Date().toISOString())?.recon || null : null;
-      return res.status(200).json({ ...blotterView(shadow, { checks: checksView(checks), recon: live, plans: plansDoc?.plans || null, journal: jr?.ok ? (jr.entries || []) : [] }), live: live ? { at: live.at, ok: live.ok, cashEquivalents: live.cashEquivalents || [] } : null });
+      return res.status(200).json({ ...blotterView(shadow, { checks: checksView(checks), recon: live, plans: plansDoc?.plans || null, journal: jr?.ok ? (jr.entries || []) : [], desk }), live: live ? { at: live.at, ok: live.ok, cashEquivalents: live.cashEquivalents || [] } : null });
     } catch { console.error('book2 view failed'); return res.status(200).json({ ok: false, why: 'the new book could not be read' }); }
   }
   if (String(req.query?.tcpeek ?? '') === '1') {
