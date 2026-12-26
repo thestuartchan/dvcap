@@ -3,7 +3,7 @@
 // through /api/atr?noiseband=1&write=1. Read-only. UW-derived, so behind the dashboard login.
 import { useEffect, useState } from "react";
 import { C } from "./theme.js";
-import { Card, SLabel } from "./ui.jsx";
+import { Card, SLabel, Explainer } from "./ui.jsx";
 
 const pct = (x, d = 2) => (x == null || !Number.isFinite(x) ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(d)}%`);
 const usd = (x) => (x == null ? "—" : `$${Math.round(x).toLocaleString("en-US")}`);
@@ -38,12 +38,7 @@ export function NoiseBandPanel() {
   ];
   const head = (
     <div style={{ marginBottom: 12 }}>
-      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 12, rowGap: 3, fontSize: 12, lineHeight: 1.45 }}>
-        {rows.map(([k, v]) => [
-          <div key={k} style={{ fontSize: 10.5, fontWeight: 800, color: C.lbl, textTransform: "uppercase", letterSpacing: 0.4, paddingTop: 1 }}>{k}</div>,
-          <div key={k + "v"} style={{ color: C.mid }}>{v}</div>,
-        ])}
-      </div>
+      <Explainer rows={rows} />
       <div style={{ fontSize: 12, color: C.muted, marginTop: 8 }}>
         <b style={{ color: C.text }}>Backtest Jul 2022 – Nov 2026:</b> <b style={{ color: C.green }}>+0.09%</b> a trade · 56% hit · fires 66% of sessions ·
         a real edge still shows a negative 40–60-trade mean about 1 time in 4

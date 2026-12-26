@@ -11,7 +11,7 @@
 import { dubaiEtStamp, dubaiEtNext } from "../lib/timeFmt.js";
 import { useState } from "react";
 import { C, alpha } from "./theme.js";
-import { Card, SLabel, StaleChip } from "./ui.jsx";
+import { Card, SLabel, StaleChip, Explainer } from "./ui.jsx";
 import { REGIME_PALETTE } from "../lib/regimes.js";
 import { QUADRANTS, BANDS, STRESS_AT, CONDITION_SIZING, DRIVER_GROUPS, seriesHealth, STAGE_AT, STAGE_LABEL, INSTRUMENTS } from "../lib/marketState.js";
 import { readSnapshot, bookLine, ageText } from "../lib/bookSnapshot.js";
@@ -768,13 +768,8 @@ export function JobHealth({ st }) {
           </table>
         </div>
       )}
-      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 12, rowGap: 3, fontSize: 11.5, lineHeight: 1.45 }}>
-        {[["Runs", "Vercel, every minute, on the minute"], ["Failed", "the job answered with an error or timed out"], ["Missed", "a slot passed with no run: the scheduler itself was down"],
-          ["Alerts", st?.privateChannel ? "a failure posts once a day to your private Discord channel" : "set DISCORD_PRIVATE_WEBHOOK to get failures on Discord"]].map(([k, v]) => [
-          <div key={k} style={{ fontSize: 10.5, fontWeight: 800, color: C.lbl, textTransform: "uppercase", letterSpacing: 0.4, paddingTop: 1 }}>{k}</div>,
-          <div key={k + "v"} style={{ color: C.mid }}>{v}</div>,
-        ])}
-      </div>
+      <Explainer size={11.5} rows={[["Runs", "Vercel, every minute, on the minute"], ["Failed", "the job answered with an error or timed out"], ["Missed", "a slot passed with no run: the scheduler itself was down"],
+        ["Alerts", st?.privateChannel ? "a failure posts once a day to your private Discord channel" : "set DISCORD_PRIVATE_WEBHOOK to get failures on Discord"]]} />
       {st?.privateChannel && (
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 12 }}>
           {[["Send test message", false], ["Send one of every type", true]].map(([label, all]) => (

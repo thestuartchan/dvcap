@@ -5,7 +5,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine, ReferenceArea, ComposedChart, Area } from "recharts";
 import { C } from "./theme.js";
-import { Card, SLabel } from "./ui.jsx";
+import { Card, SLabel, Explainer } from "./ui.jsx";
 import { gammaCrossCheck } from "../lib/uw.js";
 import { dubaiEtStamp } from "../lib/timeFmt.js";
 
@@ -185,12 +185,12 @@ function VolBoard() {
           </table>
         </div>
       )}
-      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 12px", fontSize: 11.5, color: C.muted }}>
-        <b>Options vs moves</b><span>30-day implied vol ÷ 30-day realised (Yang-Zhang): rich ≥ 1.25×, fair 0.9–1.25×, cheap &lt; 0.9×</span>
-        <b>IV rank</b><span>where today&apos;s implied vol sits in its 1-year range (0–100)</span>
-        <b>Past moves</b><span>average next-day move after the last earnings reports (count in brackets)</span>
-        <b>UW calendar screen</b><span>Unusual Whales&apos; own screen for an earnings long-calendar spread (volume ≥ 1.5M, IV/RV ≥ 1.25, front IV above 45-day IV). UW&apos;s label, not a dvcap call or a recommendation</span>
-      </div>
+      <Explainer size={11.5} muted rows={[
+        ["Options vs moves", "30-day implied vol ÷ 30-day realised (Yang-Zhang): rich ≥ 1.25×, fair 0.9–1.25×, cheap < 0.9×"],
+        ["IV rank", "where today's implied vol sits in its 1-year range (0–100)"],
+        ["Past moves", "average next-day move after the last earnings reports (count in brackets)"],
+        ["UW calendar screen", "Unusual Whales' own screen for an earnings long-calendar spread (volume ≥ 1.5M, IV/RV ≥ 1.25, front IV above 45-day IV). UW's label, not a dvcap call or a recommendation"],
+      ]} />
     </div>
   );
 }
@@ -287,13 +287,13 @@ function Scorecard() {
       {sc.gamma.length > 0 && <div style={{ fontSize: 12, color: C.text }}>
         {sc.gamma.map(g => <div key={g.symbol}>Gamma, {g.symbol}: UW agrees with dvcap on {g.rate != null ? `${Math.round(g.rate * 100)}%` : "—"} of {g.of} checks ({g.readings} readings)</div>)}
       </div>}
-      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 12px", fontSize: 11.5, color: C.muted }}>
-        <b>Next day</b><span>the close&apos;s flow sign vs the next session&apos;s close-to-close move: the forecast test</span>
-        <b>Chance</b><span>always guessing the more common direction over the same days</span>
-        <b>Beats chance</b><span>the 95% range sits wholly above chance; needs 20+ days</span>
-        <b>Same day</b><span>flow vs that day&apos;s own move: describes the day, not a forecast</span>
-        <b>Day 60</b><span>one private card with the full scorecard; your call: keep, downgrade or cancel</span>
-      </div>
+      <Explainer size={11.5} muted rows={[
+        ["Next day", "the close's flow sign vs the next session's close-to-close move: the forecast test"],
+        ["Chance", "always guessing the more common direction over the same days"],
+        ["Beats chance", "the 95% range sits wholly above chance; needs 20+ days"],
+        ["Same day", "flow vs that day's own move: describes the day, not a forecast"],
+        ["Day 60", "one private card with the full scorecard; your call: keep, downgrade or cancel"],
+      ]} />
     </div>
   );
 }
@@ -353,13 +353,13 @@ function ShortsBoard() {
             </tr>))}</tbody>
         </table>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 12px", fontSize: 11.5, color: C.muted }}>
-        <b>Crowded</b><span>short ≥ 20% of float, or ≥ 5 days to cover, or borrow ≥ 10%/yr</span>
-        <b>Elevated</b><span>≥ 10% of float, or ≥ 3 days, or borrow ≥ 3%/yr. A label for context, not a squeeze call</span>
-        <b>Short % float</b><span>FINRA short interest, published twice a month: 2–4 weeks old</span>
-        <b>Short vol</b><span>share of the day&apos;s volume sold short (includes market-maker hedging), latest vs 20-day average</span>
-        <b>FTDs</b><span>shares failed to deliver, latest SEC day vs 20-day average</span>
-      </div>
+      <Explainer size={11.5} muted rows={[
+        ["Crowded", "short ≥ 20% of float, or ≥ 5 days to cover, or borrow ≥ 10%/yr"],
+        ["Elevated", "≥ 10% of float, or ≥ 3 days, or borrow ≥ 3%/yr. A label for context, not a squeeze call"],
+        ["Short % float", "FINRA short interest, published twice a month: 2–4 weeks old"],
+        ["Short vol", "share of the day's volume sold short (includes market-maker hedging), latest vs 20-day average"],
+        ["FTDs", "shares failed to deliver, latest SEC day vs 20-day average"],
+      ]} />
     </div>
   );
 }
@@ -432,18 +432,18 @@ export function FlowPanel() {
       <Scorecard />
       <VolBoard />
       <ShortsBoard />
-      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 12px", fontSize: 11.5, color: C.muted, marginTop: 12 }}>
-        <b>0DTE flow</b><span>running total of options delta bought minus sold since the open (green = buyers, purple = sellers); amber line = today&apos;s expiry only. A view, not a signal</span>
-        <b>Levels</b><span>dvcap&apos;s call wall, put support and flip zone (shaded) on the price chart</span>
-        <b>Tide</b><span>net premium at the ask minus at the bid, market-wide, cumulative</span>
-        <b>Net premium</b><span>the same, for one ticker</span>
-        <b>UW GEX</b><span>built from the day&apos;s directional volume; dvcap&apos;s board from open interest</span>
-        <b>UW gamma check</b><span>UW&apos;s open-interest book, read at each dvcap gamma snapshot (10:15 and 17:00 ET) and scored on dvcap&apos;s definitions</span>
-        <b>✓ / ≈ / ✗</b><span>same strike / within 0.5% of spot / further apart. Both books shown; neither overrides</span>
-        <b>Sector flow</b><span>UW&apos;s bullish minus bearish options premium on each sector ETF today. Shown beside the board, never a vote</span>
-        <b>Alerts</b><span>UW&apos;s unusual-activity rules; side = where ≥60% of premium traded</span>
-        <b>Source</b><span>Unusual Whales API · personal use · snapshots 09:50, 12:30, 15:30 ET and the close; 0DTE chart every minute while open in the session</span>
-      </div>
+      <Explainer size={11.5} muted style={{ marginTop: 12 }} rows={[
+        ["0DTE flow", "running total of options delta bought minus sold since the open (green = buyers, purple = sellers); amber line = today's expiry only. A view, not a signal"],
+        ["Levels", "dvcap's call wall, put support and flip zone (shaded) on the price chart"],
+        ["Tide", "net premium at the ask minus at the bid, market-wide, cumulative"],
+        ["Net premium", "the same, for one ticker"],
+        ["UW GEX", "built from the day's directional volume; dvcap's board from open interest"],
+        ["UW gamma check", "UW's open-interest book, read at each dvcap gamma snapshot (10:15 and 17:00 ET) and scored on dvcap's definitions"],
+        ["✓ / ≈ / ✗", "same strike / within 0.5% of spot / further apart. Both books shown; neither overrides"],
+        ["Sector flow", "UW's bullish minus bearish options premium on each sector ETF today. Shown beside the board, never a vote"],
+        ["Alerts", "UW's unusual-activity rules; side = where ≥60% of premium traded"],
+        ["Source", "Unusual Whales API · personal use · snapshots 09:50, 12:30, 15:30 ET and the close; 0DTE chart every minute while open in the session"],
+      ]} />
     </Card>
   );
 }
