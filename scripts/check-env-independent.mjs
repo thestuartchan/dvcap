@@ -21,7 +21,7 @@
 // dummy value. `npm test` has already run it with them absent, so between the two passes any test
 // whose answer depends on the environment fails one of them.
 import { readdirSync, readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { runFiles, testFiles } from './run-tests.mjs';
 
 // Every variable lib/, api/ and the middleware actually read — both `process.env.NAME` and the
 // `process.env[CONST]` form, whose value is declared next to it as `export const CONST = 'NAME'`.
@@ -47,25 +47,20 @@ const failed = [], broken = [];
 const clean = { ...process.env };
 for (const n of names) delete clean[n];
 
-for (const f of readdirSync('test').filter(f => f.endsWith('.test.mjs'))) {
-  let out;
-  try {
-    execFileSync('node', [`test/${f}`], { env, stdio: 'pipe', encoding: 'utf8' });
-    continue;                                     // passes with the variables set: nothing to say
-  } catch (e) { out = String(e.stdout || ''); }
-  // IT FAILED WITH THEM SET. That is not yet a finding — the file might simply be broken, and
-  // saying "this passes clean and fails with variables set" without having run it clean is a
-  // diagnosis rather than an observation. The first version of this script did exactly that and
-  // was wrong the first time it fired, on a test that was failing both ways.
-  const why = out.split('\n').filter(l => l.includes('❌')).slice(0, 3)
-                 .map(l => `        ${l.trim()}`).join('\n');
-  try {
-    execFileSync('node', [`test/${f}`], { env: clean, stdio: 'pipe', encoding: 'utf8' });
-    failed.push(`test/${f}\n${why}`);            // passes clean, fails set — environment-dependent
-  } catch {
-    broken.push(`test/${f}`);                     // fails either way — an ordinary failure
-  }
-}
+// Both passes run several files at a time (scripts/run-tests.mjs): one after another, this
+// re-run alone took about 19 s of every build.
+const setRun = await runFiles(testFiles(), { env });
+const suspects = setRun.filter(r => r.code !== 0);
+// IT FAILED WITH THEM SET. That is not yet a finding — the file might simply be broken, and
+// saying "this passes clean and fails with variables set" without having run it clean is a
+// diagnosis rather than an observation. The first version of this script did exactly that and
+// was wrong the first time it fired, on a test that was failing both ways.
+const cleanRun = await runFiles(suspects.map(r => r.file), { env: clean });
+suspects.forEach((r, i) => {
+  const why = r.out.split('\n').filter(l => l.includes('❌')).slice(0, 3).map(l => `        ${l.trim()}`).join('\n');
+  if (cleanRun[i].code === 0) failed.push(`${r.file}\n${why}`);   // passes clean, fails set — environment-dependent
+  else broken.push(r.file);                                        // fails either way — an ordinary failure
+});
 
 if (broken.length) {
   console.error(`✖ env-independence check could not run — ${broken.length} test file${broken.length === 1 ? '' : 's'} fail with or without the variables:`);
