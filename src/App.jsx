@@ -11,6 +11,7 @@ import { ASSETS } from "../lib/assets.js";
 import { REGIMES, REGIME_PALETTE } from "../lib/regimes.js";
 import { regimeName } from "../lib/regimeNames.js";
 import { GoBar, GoKey } from "./GoBar.jsx";
+import { viewFromHash, hashForView } from "../lib/goCommands.js";
 import { useNewVersion } from "./useNewVersion.js";
 import { PAGES, VIEWS, pageOf } from "./pages/nav.js";
 import { pendingReconciliations, reconStats } from "../lib/recon.js";
@@ -845,15 +846,17 @@ async function loadFunds() {
 export default function App() {
   // Lands on the first tab of the first group. Declaring Trade Desk first and then opening in the
   // middle of Market Watch is the kind of small incoherence that makes an ordering feel arbitrary.
-  const [tab, setTab]           = useState("global");
+  // A link (#blotter, #gex/QQQ, an old name like #positions) opens its view; nothing opens Today.
+  const [link] = useState(() => { try { return viewFromHash(window.location.hash); } catch { return null; } });
+  const [tab, setTab]           = useState(() => link?.tab || "global");
   const jobHealth = useJobHealth();     // the scheduler's job states: the Data health tab and the header pill
   // THE GO BAR (src/GoBar.jsx): open state, and the last Gamma symbol it asked for.
   const [goOpen, setGoOpen] = useState(false);
-  const [gexRequest, setGexRequest] = useState(null);
+  const [gexRequest, setGexRequest] = useState(() => (link?.tab === "gex" && link.symbol ? { symbol: link.symbol, n: 0 } : null));
   // A newer build shipped since this tab loaded: say so, or new features are silently missing.
   const newVersion = useNewVersion();
   // The ticker page's symbol, kept across visits in this browser (a convenience, nothing private).
-  const [tickerSym, setTickerSymRaw] = useState(() => { try { return localStorage.getItem("ticker_last_v1") || "NVDA"; } catch { return "NVDA"; } });
+  const [tickerSym, setTickerSymRaw] = useState(() => { if (link?.tab === "ticker" && link.symbol) return link.symbol; try { return localStorage.getItem("ticker_last_v1") || "NVDA"; } catch { return "NVDA"; } });
   const setTickerSym = (s) => { setTickerSymRaw(s); try { localStorage.setItem("ticker_last_v1", s); } catch { /* private window: the last symbol is only a convenience */ } };
   // "/" outside a text field, or Ctrl/Cmd+K anywhere, opens it — the keys every palette uses.
   useEffect(() => {
@@ -1173,6 +1176,22 @@ export default function App() {
     } else if (r.action === "refresh") { fetchPrices(HEADER_TICKERS); fetchIndicators(); }
     else if (String(r.action || "").startsWith("theme:")) setTheme(r.action.slice(6));
   };
+  // THE ADDRESS BAR follows the open view (replaceState: no history entry per click), so a reload
+  // stays put and the URL can be copied as a link; a hash typed or pasted in moves the view.
+  const runGoRef = useRef(runGo);
+  useEffect(() => { runGoRef.current = runGo; });
+  useEffect(() => {
+    if (link?.anchor) setTimeout(() => document.getElementById(link.anchor)?.scrollIntoView({ behavior: "smooth", block: "start" }), 400);
+    const onHash = () => { const r = viewFromHash(window.location.hash); if (r) runGoRef.current(r); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [link]);
+  useEffect(() => {
+    // Gamma reads #gex/QQQ on the way in but writes plain #gex: its panel clears the request once
+    // loaded and keeps its own symbol. The ticker page keeps one, so its symbol stays in the link.
+    const h = hashForView(tab, tab === "ticker" ? tickerSym : null);
+    if (h && window.location.hash !== h) { try { window.history.replaceState(null, "", h); } catch { /* sandboxed frame: the link is a convenience */ } }
+  }, [tab, tickerSym]);
 
   return (
     <div style={{ background: C.bg, minHeight: "100vh", width: "100%", color: C.text, fontFamily: "'DM Sans', system-ui, sans-serif" }}>
