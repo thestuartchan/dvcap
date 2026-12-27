@@ -47,7 +47,7 @@ const positions = [opt('201', 'ZZS', 'P', 690, 2, 18.2), opt('202', 'ZZS', 'P', 
   const t = applyBookEdit(n, { op: 'note', id: 'ZZW-open', fields: { thesis: 'made-up income', tags: ['income', ' income ', 'uae'], sleeve: 'uae' } }, { now: NOW });
   eq('note: on a single by its row id; tags cleaned', [t.notes.singles['501'].thesis, t.notes.singles['501'].tags, t.applied.fields], ['made-up income', ['income', 'uae'], ['thesis', 'tags', 'sleeve']]);
   eq('note: a contract not yet noted, by conid', applyBookEdit(n, { op: 'note', conid: '601', fields: { sleeve: 'trading' } }, { now: NOW }).notes.singles['601'], { sleeve: 'trading', by: 'stu', editedAt: NOW.toISOString() });
-  eq('note: quantities are not Stu\'s to edit', applyBookEdit(n, { op: 'note', id: 'ZZW-open', fields: { qty: 5 } }).error, 'not editable here: qty (editable: thesis, tags, levels, hardDate, sleeve, trade, plan, tag)');
+  eq('note: quantities are not Stu\'s to edit', applyBookEdit(n, { op: 'note', id: 'ZZW-open', fields: { qty: 5 } }).error, 'not editable here: qty (editable: thesis, tags, levels, hardDate, sleeve, trade, plan, tag, book)');
 }
 
 // ── the store call ──

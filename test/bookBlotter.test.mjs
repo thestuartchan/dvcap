@@ -16,7 +16,7 @@ const checks = { positions: [{ deskId: 'd1', dvcapId: spreadId, rules: [{ id: 't
 const v = blotterView(shadow, { checks, recon: { diffs: [{ contract: 'ZZF', ibkr: -15, dvcap: -8, ids: ['ZZF-x'] }, { contract: 'ZZT 1C', ibkr: 1, dvcap: 0, today: true }] } });
 const sp = v.rows.find(r => r.id === spreadId), sh = v.rows.find(r => r.symbol === 'ZZS');
 
-eq('rows and groups', [v.ok, v.counts.rows, v.groups], [true, 3, ['Options', 'Shares']]);
+eq('rows and groups: by book, Unlabelled until one is set or derived', [v.ok, v.counts.rows, v.groups, v.rows.map(r => r.type).sort()], [true, 3, ['Unlabelled'], ['Options', 'Options', 'Shares']]);
 eq('a debit spread: 2 at 4.00, marked 6.00, +$400 (+50%)', [sp.qty, sp.avg, sp.mark, sp.pnl, sp.pnlPct, sp.label], [2, 4, 6, 400, 50, 'ZZT Mar19\'27 90/100 P']);
 eq('shares: 10 at 50, marked 45, −$50 (−10%)', [sh.pnl, sh.pnlPct, sh.markAsOf], [-50, -10, '2026-12-18']);
 eq('the Desk\'s rules are counted on the row', sp.rules.hit + '/' + sp.rules.due + '/' + sp.rules.total, '1/1/3');

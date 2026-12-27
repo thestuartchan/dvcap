@@ -12,7 +12,7 @@ const num = (x, d = 2) => (x == null || !Number.isFinite(x) ? "—" : x.toLocale
 const money = (x) => (x == null ? "—" : `${x < 0 ? "−" : "+"}${Math.abs(Math.round(x)).toLocaleString("en-US")}`);
 const pct = (x) => (x == null ? "—" : `${x < 0 ? "−" : "+"}${Math.abs(x).toFixed(1)}%`);
 const toneColor = (t) => (t === "alert" ? C.red : t === "warn" ? C.amber : C.mid);
-const GROUP_BY = [["group", "Type"], ["pair", "Pair"], ["symbol", "Underlying"], ["expiry", "Expiry"]];
+const GROUP_BY = [["group", "Book"], ["type", "Type"], ["pair", "Pair"], ["symbol", "Underlying"], ["expiry", "Expiry"]];
 const sumLine = (o) => Object.entries(o || {}).map(([c, v]) => `${money(v)} ${c}`).join(" · ") || "—";
 
 const BTN = { fontSize: 12, fontWeight: 700, padding: "4px 10px", borderRadius: 8, cursor: "pointer", border: "1.5px solid " + C.bdr, background: "transparent", color: C.text };
@@ -43,15 +43,14 @@ function Inbox({ items, onPick, onEdit, busy }) {
 
 // Stu's notes on a position, saved as one edit (lib/bookEdits.js op note). A contract not noted
 // yet is named by its IBKR contract id, so the note finds it at the next build.
-// What a position is FOR: the Discord portfolio card sections the book by it.
-const TAG_OPTIONS = [["position", "Position"], ["swing", "Swing"], ["hedge", "Hedge"], ["intraday", "Intraday"]];
-
-function NoteForm({ row, sleeves, onEdit, busy, onDone }) {
-  const [f, setF] = useState({ thesis: row.thesis || "", tags: (row.tags || []).join(", "), sleeve: row.sleeve || "", hardDate: row.hardDate || "", tag: row.tag || "" });
+// What a position is FOR (lib/books.js): the one label the Blotter, the Discord cards and the
+// performance read. Set here; until set, derived from the listing or the old tag, and said so.
+function NoteForm({ row, books, onEdit, busy, onDone }) {
+  const [f, setF] = useState({ thesis: row.thesis || "", tags: (row.tags || []).join(", "), book: row.bookSet ? row.book : "", hardDate: row.hardDate || "" });
   const set = (k) => (e) => setF(x => ({ ...x, [k]: e.target.value }));
   const input = { width: "100%", boxSizing: "border-box", fontSize: 13, padding: "5px 8px", borderRadius: 7, border: "1.5px solid " + C.bdr, background: C.surf, color: C.text };
   const save = async () => {
-    const fields = { thesis: f.thesis.trim(), tags: f.tags.split(",").map(t => t.trim()).filter(Boolean), sleeve: f.sleeve, hardDate: f.hardDate, tag: f.tag };
+    const fields = { thesis: f.thesis.trim(), tags: f.tags.split(",").map(t => t.trim()).filter(Boolean), hardDate: f.hardDate, ...(f.book ? { book: f.book } : {}) };
     const conid = row.contracts?.length === 1 ? row.contracts[0].conid : undefined;
     if (await onEdit({ op: "note", id: row.id, ...(conid ? { conid } : {}), fields })) onDone();
   };
@@ -59,12 +58,9 @@ function NoteForm({ row, sleeves, onEdit, busy, onDone }) {
     <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
       <label style={LBL}>Thesis<textarea id="note-thesis" rows={3} value={f.thesis} onChange={set("thesis")} style={{ ...input, resize: "vertical", marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 }} /></label>
       <label style={LBL}>Tags (comma-separated)<input id="note-tags" value={f.tags} onChange={set("tags")} style={{ ...input, marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 }} /></label>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
-        <label style={LBL}>Card section<select id="note-tag" value={f.tag} onChange={set("tag")} style={{ ...input, marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 }}>
-          <option value="">Untagged</option>{TAG_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select></label>
-        <label style={LBL}>Sleeve<select id="note-sleeve" value={f.sleeve} onChange={set("sleeve")} style={{ ...input, marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 }}>
-          <option value="">By type</option>{(sleeves || []).map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        <label style={LBL}>Book<select id="note-book" value={f.book} onChange={set("book")} style={{ ...input, marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 }}>
+          <option value="">{row.book ? `${(books || []).find(b => b.id === row.book)?.label} (derived)` : "Unlabelled"}</option>{(books || []).map(b => <option key={b.id} value={b.id}>{b.label}</option>)}
         </select></label>
         <label style={LBL}>Hard date<input id="note-hard" type="date" value={f.hardDate} onChange={set("hardDate")} style={{ ...input, marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 }} /></label>
       </div>
@@ -126,12 +122,12 @@ function PairBox({ row, rows, pairs, onEdit, busy }) {
   );
 }
 
-function Drawer({ row, allRows, pairs, sleeves, onEdit, busy }) {
+function Drawer({ row, allRows, pairs, books, onEdit, busy }) {
   // Keyed by row id where it is used, so picking another position closes the editor.
   const [editing, setEditing] = useState(false);
   if (!row) return null;
   const ed = row.edits || {};
-  const sleeveLabel = (sleeves || []).find(x => x.id === row.sleeve)?.label;
+  const bookName = (books || []).find(b => b.id === row.book)?.label;
   const rows = [
     ["Side", `${row.side} ${num(row.qty, 4)}`],
     ["Entry", `${num(row.avg, 4)} ${row.currency} · IBKR average cost`],
@@ -176,12 +172,11 @@ function Drawer({ row, allRows, pairs, sleeves, onEdit, busy }) {
           <div style={LBL}>Notes</div>
           {!editing && <button id="note-edit" disabled={busy} style={BTN} onClick={() => setEditing(true)}>Edit</button>}
         </div>
-        {editing ? <NoteForm row={row} sleeves={sleeves} onEdit={onEdit} busy={busy} onDone={() => setEditing(false)} /> : (
+        {editing ? <NoteForm row={row} books={books} onEdit={onEdit} busy={busy} onDone={() => setEditing(false)} /> : (
           <div style={{ display: "grid", gridTemplateColumns: "6.5em minmax(0,1fr)", columnGap: 10, rowGap: 3, marginTop: 4 }}>
             <div style={LBL}>Thesis</div><div style={{ color: row.thesis ? C.text : C.muted }}>{row.thesis || "none yet"}</div>
             <div style={LBL}>Tags</div><div style={{ color: row.tags?.length ? C.text : C.muted }}>{row.tags?.length ? row.tags.join(", ") : "none"}</div>
-            <div style={LBL}>Card</div><div style={{ color: row.tag ? C.text : C.muted }}>{TAG_OPTIONS.find(([v]) => v === row.tag)?.[1] || "untagged"}</div>
-            <div style={LBL}>Sleeve</div><div style={{ color: sleeveLabel ? C.text : C.muted }}>{sleeveLabel || "by type"}</div>
+            <div style={LBL}>Book</div><div style={{ color: bookName ? C.text : C.amber }}>{bookName ? `${bookName}${row.bookSet ? "" : " · derived, set it to confirm"}` : "unlabelled: pick its book"}</div>
           </div>
         )}
       </div>
@@ -245,7 +240,9 @@ export function BookBlotter() {
       const k = (by === "expiry" ? r.expiry || "No expiry" : by === "pair" ? r.pair?.name || "Not paired" : r[by]) || "Other";
       m.set(k, [...(m.get(k) || []), r]);
     }
-    return [...m.entries()].sort(([a], [b]) => String(a).localeCompare(String(b)));
+    // Books in their own order (Core first, Unlabelled last); anything else alphabetical.
+    const order = by === "group" ? (d?.groups || []) : null;
+    return [...m.entries()].sort(([a], [b]) => (order ? order.indexOf(a) - order.indexOf(b) : String(a).localeCompare(String(b))));
   }, [d, by]);
   const title = "Blotter";
   if (err) return <Card><SLabel>{title}</SLabel><div style={{ color: C.amber, fontWeight: 700, fontSize: 12.5 }}>Could not load: {err}</div></Card>;
@@ -271,7 +268,7 @@ export function BookBlotter() {
           {note && <div style={{ fontSize: 12.5, fontWeight: 700, color: note.ok ? C.green : C.red }}>{note.text}</div>}
           <Inbox items={d.inbox || []} onPick={setPick} onEdit={onEdit} busy={busy} />
         </div>
-        <Drawer key={row?.id || "none"} row={row} allRows={d.rows} pairs={d.pairs} sleeves={d.sleeves} onEdit={onEdit} busy={busy} />
+        <Drawer key={row?.id || "none"} row={row} allRows={d.rows} pairs={d.pairs} books={d.books} onEdit={onEdit} busy={busy} />
       </div>
       <Card>
         <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap", alignItems: "center" }}>
