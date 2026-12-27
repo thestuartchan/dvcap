@@ -43,12 +43,15 @@ function Inbox({ items, onPick, onEdit, busy }) {
 
 // Stu's notes on a position, saved as one edit (lib/bookEdits.js op note). A contract not noted
 // yet is named by its IBKR contract id, so the note finds it at the next build.
+// What a position is FOR: the Discord portfolio card sections the book by it.
+const TAG_OPTIONS = [["position", "Position"], ["swing", "Swing"], ["hedge", "Hedge"], ["intraday", "Intraday"]];
+
 function NoteForm({ row, sleeves, onEdit, busy, onDone }) {
-  const [f, setF] = useState({ thesis: row.thesis || "", tags: (row.tags || []).join(", "), sleeve: row.sleeve || "", hardDate: row.hardDate || "" });
+  const [f, setF] = useState({ thesis: row.thesis || "", tags: (row.tags || []).join(", "), sleeve: row.sleeve || "", hardDate: row.hardDate || "", tag: row.tag || "" });
   const set = (k) => (e) => setF(x => ({ ...x, [k]: e.target.value }));
   const input = { width: "100%", boxSizing: "border-box", fontSize: 13, padding: "5px 8px", borderRadius: 7, border: "1.5px solid " + C.bdr, background: C.surf, color: C.text };
   const save = async () => {
-    const fields = { thesis: f.thesis.trim(), tags: f.tags.split(",").map(t => t.trim()).filter(Boolean), sleeve: f.sleeve, hardDate: f.hardDate };
+    const fields = { thesis: f.thesis.trim(), tags: f.tags.split(",").map(t => t.trim()).filter(Boolean), sleeve: f.sleeve, hardDate: f.hardDate, tag: f.tag };
     const conid = row.contracts?.length === 1 ? row.contracts[0].conid : undefined;
     if (await onEdit({ op: "note", id: row.id, ...(conid ? { conid } : {}), fields })) onDone();
   };
@@ -56,7 +59,10 @@ function NoteForm({ row, sleeves, onEdit, busy, onDone }) {
     <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
       <label style={LBL}>Thesis<textarea id="note-thesis" rows={3} value={f.thesis} onChange={set("thesis")} style={{ ...input, resize: "vertical", marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 }} /></label>
       <label style={LBL}>Tags (comma-separated)<input id="note-tags" value={f.tags} onChange={set("tags")} style={{ ...input, marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 }} /></label>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+        <label style={LBL}>Card section<select id="note-tag" value={f.tag} onChange={set("tag")} style={{ ...input, marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 }}>
+          <option value="">Untagged</option>{TAG_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select></label>
         <label style={LBL}>Sleeve<select id="note-sleeve" value={f.sleeve} onChange={set("sleeve")} style={{ ...input, marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 }}>
           <option value="">By type</option>{(sleeves || []).map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
         </select></label>
@@ -174,6 +180,7 @@ function Drawer({ row, allRows, pairs, sleeves, onEdit, busy }) {
           <div style={{ display: "grid", gridTemplateColumns: "6.5em minmax(0,1fr)", columnGap: 10, rowGap: 3, marginTop: 4 }}>
             <div style={LBL}>Thesis</div><div style={{ color: row.thesis ? C.text : C.muted }}>{row.thesis || "none yet"}</div>
             <div style={LBL}>Tags</div><div style={{ color: row.tags?.length ? C.text : C.muted }}>{row.tags?.length ? row.tags.join(", ") : "none"}</div>
+            <div style={LBL}>Card</div><div style={{ color: row.tag ? C.text : C.muted }}>{TAG_OPTIONS.find(([v]) => v === row.tag)?.[1] || "untagged"}</div>
             <div style={LBL}>Sleeve</div><div style={{ color: sleeveLabel ? C.text : C.muted }}>{sleeveLabel || "by type"}</div>
           </div>
         )}
