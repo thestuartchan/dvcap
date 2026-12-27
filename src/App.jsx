@@ -50,6 +50,7 @@ const TickerPanel   = named(() => import("./TickerPanel.jsx"), "TickerPanel");
 const MlsPanel      = named(() => import("./MlsPanel.jsx"), "MlsPanel");
 const PerformancePanel = named(() => import("./PerformancePanel.jsx"), "PerformancePanel");
 const BookBlotter   = named(() => import("./BookBlotter.jsx"), "BookBlotter");
+const RiskView      = named(() => import("./RiskView.jsx"), "RiskView");
 const TodayPanel    = named(() => import("./TodayPanel.jsx"), "TodayPanel");
 const UaeIncomePanel = named(() => import("./UaeIncomePanel.jsx"), "UaeIncomePanel");
 const NoiseBandPanel = named(() => import("./NoiseBandPanel.jsx"), "NoiseBandPanel");
@@ -1472,6 +1473,8 @@ export default function App() {
         {tab === "performance" && <PerformancePanel />}
         {/* ── THE NEW BOOK (src/BookBlotter.jsx, lib/bookBlotter.js): revamp Phase 2 ── */}
         {tab === "blotter" && <BookBlotter />}
+        {/* ── RISK (src/RiskView.jsx, lib/bookRisk.js): Book redesign B4 ── */}
+        {tab === "risk" && <RiskView mstate={mstate} allocations={POSTURE_ALLOCATIONS} onGo={setTab} />}
         {/* ── THE UAE DIVIDEND BASKET (src/UaeIncomePanel.jsx, lib/uaeIncome.js) ── */}
         {tab === "uae" && <UaeIncomePanel />}
         {/* ── THE PAPER TRIAL (src/MlsPanel.jsx) ── */}

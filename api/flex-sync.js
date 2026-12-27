@@ -127,6 +127,8 @@ import { derivePosition, splitIntoTrades } from '../lib/positions.js';
 import { parseOptionEae, eaeSectionPresent } from '../lib/optionExpiry.js';
 import { optionPlans, positionsByContract, costsByContract, planLine, planFix, autoApplies, onlyExpiries, applyPlans, ledgerWindow, sameTradeCards, sameTradeLine, rolledContracts, coveredBy, entrylessCards, entrylessLine } from '../lib/optionLedger.js';
 import { buildBook, migrateRows, compareBooks, BOOK2_NOTES_KEY, BOOK2_SHADOW_KEY, BOOK2_PUBLISH_KEY, NOTES_VERSION } from '../lib/bookEngine.js';
+import { bookRiskPayload } from '../lib/bookRiskFeed.js';
+import { yahooDailyMap } from '../lib/yahoo.js';
 import { bookContracts, IBKR_POSITIONS_KEY } from '../lib/ibkrPositions.js';
 import { blotterView } from '../lib/bookBlotter.js';
 import { editBook2 } from '../lib/bookEdits.js';
@@ -936,6 +938,18 @@ export default async function handler(req, res) {
       if (!(await kvSetJson(DESK_RULES_KEY, r.mirror))) return res.status(200).json({ ok: false, why: 'the rule could not be saved' });
       return res.status(200).json({ ok: true, ...(r.rule ? { rule: r.rule } : {}), ...(r.removed ? { removed: r.removed } : {}), note: 'checked at the next 16:20 New York close' });
     } catch { console.error('book2 rule failed'); return res.status(200).json({ ok: false, why: 'the rule could not be saved' }); }
+  }
+  // ?book2=risk — the Book's Risk view (lib/bookRisk.js, lib/bookRiskFeed.js): allocation against
+  // the regime's targets, exposure, and what the hedges pay in a drop. Private, never cached by the
+  // browser; the server keeps the view a few minutes (&fresh=1 rebuilds it).
+  if (String(req.query?.book2 ?? '') === 'risk') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      return res.status(200).json(await bookRiskPayload({
+        get: (k) => kvGetJson(k), set: (k, v, ttl) => (ttl ? kvSetJsonEx(k, v, ttl) : kvSetJson(k, v)),
+        greeksFor: (spec) => exposureGreeks(spec), closesFor: (sym) => yahooDailyMap(sym, '6mo'),
+        shadowKey: BOOK2_SHADOW_KEY, noteKey: FLEX_NOTE_KEY, fresh: String(req.query?.fresh ?? '') === '1' }));
+    } catch { console.error('book2 risk failed'); return res.status(200).json({ ok: false, why: 'the risk view could not be built' }); }
   }
   if (String(req.query?.book2 ?? '') === '1') {
     res.setHeader('Cache-Control', 'private, no-store');
