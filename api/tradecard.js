@@ -13,6 +13,7 @@
 // lib/tradecard.js from a whitelisted projection of a row, so a size or a dollar figure cannot
 // reach Discord even by accident. See the header of that file.
 
+import { IDEAS_KEY } from '../lib/ideas.js';
 import { BOOK2_SHADOW_KEY } from '../lib/bookEngine.js';
 import { performanceSummary } from '../lib/performanceStore.js';
 import { holdingsNews } from '../lib/uaeAnnouncements.js';
@@ -653,7 +654,12 @@ export const bookJournal = {
   rebuild: (a) => backfillFromFlex(a, { fetchStatement, parseTrades: parseFlexTrades, flexEnv, isoDate: flexIsoDate }),
   closedToday: () => journalClosedToday(),
 };
-export async function serveBookMcp(req, res, { env = process.env, snap = snapshot, bookExtras = readBookExtras, putRules = storeDeskRules, putIbkr = storeIbkrPositions, putPlan = storePlan, journal = bookJournal } = {}) {
+// The Trading Ideas cards, copied for the Pipeline (lib/ideas.js IDEAS_KEY): the whole set replaced.
+async function storeIdeas(args) {
+  const at = new Date().toISOString();
+  return (await kvSetJson(IDEAS_KEY, { at, ideas: args.ideas })) ? { ok: true, at } : { ok: false };
+}
+export async function serveBookMcp(req, res, { env = process.env, snap = snapshot, bookExtras = readBookExtras, putRules = storeDeskRules, putIbkr = storeIbkrPositions, putPlan = storePlan, journal = bookJournal, putIdeas = storeIdeas } = {}) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (kvConfigured()) {
     const ip = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim() || String(req.headers?.['x-real-ip'] || '') || 'unknown';
@@ -673,7 +679,7 @@ export async function serveBookMcp(req, res, { env = process.env, snap = snapsho
   const msgs = Array.isArray(body) ? body : [body];
   let more = null;                                   // and one read of the extras
   const extrasOnce = () => (more ??= bookExtras());
-  const out = (await Promise.all(msgs.map(m => bookRpc(m, { snapshot: snapshotOnce, extras: extrasOnce, putRules, putIbkr, putPlan, journal, editBook: (args) => editBook2(args, { kv: { get: kvGetJson, set: kvSetJson }, by: 'claude' }) })))).filter(Boolean);
+  const out = (await Promise.all(msgs.map(m => bookRpc(m, { snapshot: snapshotOnce, extras: extrasOnce, putRules, putIbkr, putPlan, journal, putIdeas, editBook: (args) => editBook2(args, { kv: { get: kvGetJson, set: kvSetJson }, by: 'claude' }) })))).filter(Boolean);
   if (!out.length) return res.status(202).end();
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   return res.status(200).send(JSON.stringify(Array.isArray(body) ? out : out[0]));

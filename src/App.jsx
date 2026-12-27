@@ -51,6 +51,7 @@ const MlsPanel      = named(() => import("./MlsPanel.jsx"), "MlsPanel");
 const BookBlotter   = named(() => import("./BookBlotter.jsx"), "BookBlotter");
 const RiskView      = named(() => import("./RiskView.jsx"), "RiskView");
 const ResultsView   = named(() => import("./ResultsView.jsx"), "ResultsView");
+const PipelineView  = named(() => import("./PipelineView.jsx"), "PipelineView");
 const TodayPanel    = named(() => import("./TodayPanel.jsx"), "TodayPanel");
 const UaeIncomePanel = named(() => import("./UaeIncomePanel.jsx"), "UaeIncomePanel");
 const NoiseBandPanel = named(() => import("./NoiseBandPanel.jsx"), "NoiseBandPanel");
@@ -1475,6 +1476,8 @@ export default function App() {
         {/* ── THE NEW BOOK (src/BookBlotter.jsx, lib/bookBlotter.js): revamp Phase 2 ── */}
         {tab === "blotter" && <BookBlotter />}
         {/* ── RISK (src/RiskView.jsx, lib/bookRisk.js): Book redesign B4 ── */}
+        {/* ── PIPELINE (src/PipelineView.jsx, lib/ideas.js): Book redesign B6 ── */}
+        {tab === "pipeline" && <PipelineView onGo={setTab} />}
         {tab === "risk" && <RiskView mstate={mstate} allocations={POSTURE_ALLOCATIONS} onGo={setTab} />}
         {/* ── THE UAE DIVIDEND BASKET (src/UaeIncomePanel.jsx, lib/uaeIncome.js) ── */}
         {tab === "uae" && <UaeIncomePanel />}
