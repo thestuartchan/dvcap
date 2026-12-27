@@ -261,9 +261,9 @@ const CA_TICKERS = new Set(["ENB", "FTS", "CNR"]); // Canadian names listed in U
 
 function regionOf(ticker) {
   if (typeof ticker !== "string") return null;
-  if (ticker.endsWith(".AE")) return { flag: "🇦🇪", title: "UAE — ADX/DFM" };
-  if (ticker.endsWith(".HK")) return { flag: "🇭🇰", title: "Hong Kong — HKEX" };
-  if (ticker.endsWith(".TO") || CA_TICKERS.has(ticker)) return { flag: "🇨🇦", title: "Canada — TSX/NYSE" };
+  if (ticker.endsWith(".AE")) return { flag: "UAE", title: "UAE — ADX/DFM" };
+  if (ticker.endsWith(".HK")) return { flag: "HK", title: "Hong Kong — HKEX" };
+  if (ticker.endsWith(".TO") || CA_TICKERS.has(ticker)) return { flag: "CA", title: "Canada — TSX/NYSE" };
   return null;
 }
 
@@ -271,7 +271,8 @@ function RegionBadge({ ticker }) {
   const r = regionOf(ticker);
   if (!r) return null;
   return (
-    <span style={{ fontSize: 14, lineHeight: 1, marginRight: 4 }} title={r.title}>
+    // A text tag, not a flag emoji: Windows has no flag emoji and drew them as bare letters.
+    <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: 0.3, lineHeight: 1, marginRight: 5, padding: "2px 4px", borderRadius: 4, border: "1px solid " + C.bdr, color: C.mid, verticalAlign: 1 }} title={r.title}>
       {r.flag}
     </span>
   );
@@ -320,7 +321,7 @@ function AssetDetail({ asset, prices, onFetchPrices, pricesLoading, pricesUpdate
         </div>
         {asset.uaeBenefit && (
           <div style={{ background: C.blBg, border: "1px solid " + C.blBdr, borderRadius: 8, padding: "10px 13px", marginTop: 10 }}>
-            <span style={{ color: C.blue, fontWeight: 700, fontSize: 13 }}>🇦🇪 UAE: </span>
+            <span style={{ color: C.blue, fontWeight: 700, fontSize: 13 }}>UAE: </span>
             <span style={{ color: C.mid, fontSize: 14 }}>{asset.uaeBenefit}</span>
           </div>
         )}
@@ -926,7 +927,7 @@ export function IncomeView({ incomeSorted, planRegime, mstate, activeIncome, set
 
             {/* Broad-market UAE access note */}
             <div style={{ background: C.blBg, border: "1px solid " + C.blBdr, borderRadius: 10, padding: "11px 14px", color: C.mid, fontSize: 13, lineHeight: 1.6 }}>
-              <span style={{ color: C.blue, fontWeight: 700 }}>🇦🇪 Broad UAE access — iShares MSCI UAE ETF (ticker: UAE): </span>
+              <span style={{ color: C.blue, fontWeight: 700 }}>Broad UAE access — iShares MSCI UAE ETF (ticker: UAE): </span>
               US-listed ETF covering ADX + DFM blue chips. Use for single-ticket UAE market access via IBKR. Accessible via the Yahoo Finance price feed.
             </div>
 
