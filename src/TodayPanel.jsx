@@ -40,7 +40,7 @@ export function TodayPanel({ onOpenBlotter }) {
       <Card>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
           <SLabel>Needs you · {inbox.length}</SLabel>
-          <button id="today-open-blotter" onClick={onOpenBlotter} style={{ fontSize: 12, fontWeight: 700, padding: "3px 9px", borderRadius: 7, cursor: "pointer", border: "1.5px solid " + C.bdr, background: "transparent", color: C.text }}>Open the blotter</button>
+          <button id="today-open-blotter" onClick={onOpenBlotter} style={{ fontSize: 12, fontWeight: 700, padding: "3px 9px", borderRadius: 7, cursor: "pointer", border: "1.5px solid " + C.bdr, background: "transparent", color: C.text }}>Open Positions</button>
         </div>
         {!inbox.length && <div style={{ color: C.muted, fontSize: 13 }}>Nothing waiting.</div>}
         {inbox.slice(0, 6).map((i, n) => (
@@ -49,7 +49,7 @@ export function TodayPanel({ onOpenBlotter }) {
             <span style={{ fontSize: 13, color: C.text }}>{i.text}</span>
           </div>
         ))}
-        {inbox.length > 6 && <div style={{ ...LBL, marginTop: 4 }}>+{inbox.length - 6} more in the blotter</div>}
+        {inbox.length > 6 && <div style={{ ...LBL, marginTop: 4 }}>+{inbox.length - 6} more in Positions</div>}
       </Card>
       <Card>
         <SLabel>Book</SLabel>
