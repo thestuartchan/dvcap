@@ -36,6 +36,7 @@ const chart = (price) => ({ price, prevClose: price * 0.99, changePct: 1.01, day
 const charts = Object.fromEntries(TAPE_SYMBOLS.map(s => [s, chart(100)]));
 const t = buildTape({ charts, fut15: {}, etf5: {}, nyAtUtc, clock: { now: Date.parse('2026-12-24T18:00:00Z'), todayNy: '2026-12-24', nyMinutes: 13 * 60, sessionOpenToday: true, session: 'open' } });
 eq('every quote, both ETFs\' levels, every ratio card', [t.quotes.length, t.quotes.every(x => x.available), Object.keys(t.levels), t.ratios?.cards?.length > 0], [TAPE_QUOTES.length, true, Object.keys(LEVEL_ETFS), true]);
+eq('the two extra ratios carry the same statistics', t.ratios.extra.map(x => [x.id, x.waiting ?? false, Number.isFinite(x.ch20_pct)]), [['igv-smh', false, true], ['rsp-qqq', false, true]]);
 eq('market data only: no account words', /\b(nlv|qty|journal|position)\b/i.test(JSON.stringify(t)), false);
 let calls = 0;
 const store = {};
