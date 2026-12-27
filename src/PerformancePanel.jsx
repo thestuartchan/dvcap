@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ResponsiveContainer, LineChart, Line, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { C } from "./theme.js";
 import { Card, SLabel, Explainer } from "./ui.jsx";
+import { BOOKS, booksFromSleeves } from "../lib/books.js";
 
 const pct = (x, d = 1) => (x == null || !Number.isFinite(x) ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(d)}%`);
 const usd = (x) => (x == null ? "—" : `${x < 0 ? "−" : ""}$${Math.abs(Math.round(x)).toLocaleString("en-US")}`);
@@ -41,10 +42,10 @@ export function PerformancePanel() {
         ["Flows", `${q.flows ?? 0} deposit/withdrawal${q.flows === 1 ? "" : "s"} recorded${q.cashSection === false ? " · Cash Transactions section missing" : ""}${q.transfersSection === false ? " · Transfers section missing: money moved between accounts reads as return" : ""}`],
         ["IBKR check", q.ibkrMonths ? `${q.ibkrMonths} month${q.ibkrMonths === 1 ? "" : "s"} use IBKR's own return (Change in NAV)${q.rechained ? ` · ${q.rechained} jump day${q.rechained === 1 ? "" : "s"} re-chained to it` : ""}` : q.changeInNavSection === false ? "the Flex query has no Change in NAV section — tick it so each month is checked against IBKR's own return" : "read month by month after the NAV history is in"],
         ["Check", q.suspectDays?.length ? `${q.suspectDays.length} day${q.suspectDays.length === 1 ? "" : "s"} moved >20% with no flow: ${q.suspectDays.slice(-4).join(", ")}` : "no unexplained jumps"],
-        ["Sleeves", q.mtmSection === false ? "the Flex query has no Mark-to-Market Performance Summary section — tick it to split P&L by sleeve" : q.mtmMonths ? `${q.mtmMonths} month${q.mtmMonths === 1 ? "" : "s"} read from IBKR's per-instrument P&L · Other = interest, dividends as cash, fees, FX, unmatched` : "read month by month after the NAV history is in"],
+        ["Books", q.mtmSection === false ? "the Flex query has no Mark-to-Market Performance Summary section — tick it to split P&L by book" : q.mtmMonths ? `${q.mtmMonths} month${q.mtmMonths === 1 ? "" : "s"} read from IBKR's per-instrument P&L, by book (Tactical = trading + the Nikkei short) · Other = interest, dividends as cash, fees, FX, unmatched` : "read month by month after the NAV history is in"],
         ["Backfill", d.backfill ? `last read ${d.backfill.from} → ${d.backfill.to} (${d.backfill.days} days)` : `history fills back to ${d.start || "the start"} on weekdays (13:40 / 19:40 UTC)`],
         ["Method", "time-weighted, daily, Modified Dietz · deposits and withdrawals taken out · dividends, interest and fees kept in"],
-      ].map(([k, v]) => [k, v, (k === "Check" && q.suspectDays?.length) || (k === "Flows" && (q.cashSection === false || q.transfersSection === false)) || (k === "Sleeves" && q.mtmSection === false) ? C.amber : null])} />
+      ].map(([k, v]) => [k, v, (k === "Check" && q.suspectDays?.length) || (k === "Flows" && (q.cashSection === false || q.transfersSection === false)) || (k === "Books" && q.mtmSection === false) ? C.amber : null])} />
   );
   if (!d.ok) return <Card><SLabel>{title}</SLabel><div style={{ color: C.mid, fontSize: 12.5, marginBottom: 10 }}>{d.why}</div>{qualityGrid}</Card>;
   const m = d.month, y = d.ytd, inc = d.inception, rk = d.risk;
@@ -53,7 +54,9 @@ export function PerformancePanel() {
   const chart = (d.curve || []).map(p => ({ date: p.date, Book: p.book == null ? null : +(p.book * 100).toFixed(2), SPY: p.spy == null ? null : +(p.spy * 100).toFixed(2), DD: p.dd == null ? null : +(p.dd * 100).toFixed(2) }));
   const th = { textAlign: "right", ...LBL, padding: "3px 10px 3px 0" };
   // Sleeve columns once any month has IBKR's per-instrument P&L; dollars, so they add up to the month.
-  const sl = (d.months || []).some(r => r.sleeves) ? (d.sleeveList || []) : [];
+  // BY BOOK (Book redesign B5): the sleeves rolled up into the five books (lib/books.js SLEEVE_BOOK).
+  const bk = Object.fromEntries((d.months || []).map(r => [r.month, booksFromSleeves(r.sleeves)]));
+  const sl = (d.months || []).some(r => r.sleeves) ? BOOKS.filter(b => Object.values(bk).some(x => x && x[b.id] != null)) : [];
   const td = { textAlign: "right", fontSize: 12, padding: "3px 10px 3px 0", fontVariantNumeric: "tabular-nums", color: C.text };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -98,7 +101,7 @@ export function PerformancePanel() {
         </Card>
       )}
       <Card>
-        <SLabel>By month · benchmark: SPY total return{sl.length ? " · P&L by sleeve in USD, IBKR's base currency ( · = month still open)" : ""}</SLabel>
+        <SLabel>By month · benchmark: SPY total return{sl.length ? " · P&L by book in USD, IBKR's base currency ( · = month still open)" : ""}</SLabel>
         <div style={{ overflowX: "auto" }}>
           <table style={{ borderCollapse: "collapse", width: "100%" }}>
             <thead><tr><th style={{ ...th, textAlign: "left" }}>Month</th><th style={th}>Book</th><th style={th}>SPY</th><th style={th}>vs SPY</th><th style={th}>Flows</th><th style={th}>End NAV</th>
@@ -112,8 +115,8 @@ export function PerformancePanel() {
                 <td style={{ ...td, color: r.flows ? C.text : C.muted }}>{r.flows ? usd(r.flows) : "—"}</td>
                 <td style={{ ...td, color: C.mid }}>{usd(r.endNav)}</td>
                 {sl.length > 0 && <>
-                  {sl.map(x => <td key={x.id} style={{ ...td, color: r.sleeves ? tone(r.sleeves[x.id] || 0) : C.muted }}>{r.sleeves ? (r.sleeves[x.id] ? usd(r.sleeves[x.id]) : "—") : ""}</td>)}
-                  <td style={{ ...td, color: C.mid }} title={r.unmatched ? `${r.unmatched} instrument${r.unmatched === 1 ? "" : "s"} on no console row (counted as trading)` : undefined}>{r.sleeves ? usd(r.residual) : ""}</td>
+                  {sl.map(x => <td key={x.id} style={{ ...td, color: bk[r.month] ? tone(bk[r.month][x.id] || 0) : C.muted }}>{bk[r.month] ? (bk[r.month][x.id] ? usd(bk[r.month][x.id]) : "—") : ""}</td>)}
+                  <td style={{ ...td, color: C.mid }} title={r.unmatched ? `${r.unmatched} instrument${r.unmatched === 1 ? "" : "s"} on no console row (counted as Tactical)` : undefined}>{r.sleeves ? usd(r.residual) : ""}</td>
                   <td style={{ ...td, color: r.sleeves ? tone(r.pnl) : C.muted, fontWeight: 700 }}>{r.sleeves ? usd(r.pnl) : ""}{r.sleeves && !r.sleevesFinal ? " ·" : ""}</td>
                 </>}
               </tr>

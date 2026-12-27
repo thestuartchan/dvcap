@@ -44,7 +44,8 @@ eq('a code alone is still the code', [go('SM'), go('CAL')], [['street', null], [
 // ── LINKS (26 Dec 2026): the address bar's hash opens a view ──
 eq('every tab in the nav is reachable from the Go bar', VIEWS.map(v => v.id).filter(id => !GO_FUNCTIONS.some(f => f.tab === id)), []);
 const hv = (h) => { const r = viewFromHash(h); return r && [r.tab, r.symbol, r.anchor]; };
-eq('a tab id opens its view', [hv('#blotter'), hv('#performance'), hv('#health')], [['blotter', null, null], ['performance', null, null], ['health', null, null]]);
+eq('a tab id opens its view', [hv('#blotter'), hv('#results'), hv('#health')], [['blotter', null, null], ['results', null, null], ['health', null, null]]);
+eq('the old Performance link lands on Results', hv('#performance'), ['results', null, null]);
 eq('a symbol rides along on the views that take one', [hv('#gex/qqq'), hv('#ticker/XYZ-B'), hv('#blotter/XYZ')], [['gex', 'QQQ', null], ['ticker', 'XYZ-B', null], ['blotter', null, null]]);
 eq('old names from the nine-page nav still land', [hv('#positions'), hv('#console'), hv('#risk'), hv('#street'), hv('#hedges')],
   [['blotter', null, null], ['console', null, null], ['risk', null, null], ['street', null, null], ['insurance', null, null]]);

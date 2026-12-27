@@ -21,5 +21,12 @@ const set = applyBookEdit(base, { op: 'note', id: 'ZZA-flex-1', fields: { book: 
 eq('the drawer sets a book, and the old tag follows it', [set.notes?.singles['1'].book, set.notes?.singles['1'].tag], ['hedge', TAG_FOR_BOOK.hedge]);
 eq('only one of the five', /book: one of/.test(applyBookEdit(base, { op: 'note', id: 'ZZA-flex-1', fields: { book: 'yolo' } }).error || ''), true);
 
+
+{
+  const { booksFromSleeves } = await import('../lib/books.js');
+  eq('sleeves roll up to books: trading + Nikkei are Tactical', booksFromSleeves({ trading: 100, nikkei: -40, long: 25.5, hedges: -10, uae: 3, cash: 1 }), { tactical: 60, core: 25.5, hedge: -10, income: 3, cash: 1 });
+  eq('no sleeves, no books', booksFromSleeves(null), null);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
