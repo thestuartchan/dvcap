@@ -9,6 +9,7 @@ import { Card, SLabel, Explainer } from "./ui.jsx";
 import { postureGrid, blendedPosture } from "../lib/plan.js";
 import { targetsFrom, versus } from "../lib/bookRisk.js";
 import { regimeName } from "../lib/regimeNames.js";
+import { SizeTrade } from "./SizeTrade.jsx";
 
 const LBL = { fontSize: 10.5, fontWeight: 800, color: C.lbl, textTransform: "uppercase", letterSpacing: 0.4 };
 const BOOK_LABEL = { core: "Core", tactical: "Tactical", hedge: "Hedges", income: "Income", cash: "Cash", unlabelled: "Unlabelled" };
@@ -94,6 +95,9 @@ export function RiskView({ mstate = null, allocations = null, onGo = () => {} })
         <Tile label="Gross exposure" value={usd(d.exposure.gross)} sub={`${pct(d.exposure.grossPct)} of NLV`} />
         <Tile label="Hedges pay if QQQ −10%" value={usd(s10?.hedges, true)} sub={s10?.cover != null ? `${Math.round(s10.cover)}% of the book's loss covered` : "—"} col={upDown(s10?.hedges)} />
       </Card>
+
+      {/* ── the sizer: the most-used tool on the old console, on the IBKR book ── */}
+      <SizeTrade risk={d} />
 
       {/* ── currencies: what every figure is in ── */}
       <div style={{ fontSize: 12, color: C.muted, padding: "0 4px" }}>
@@ -190,7 +194,7 @@ export function RiskView({ mstate = null, allocations = null, onGo = () => {} })
         ]} />
         <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
           <button style={BTN} disabled={busy} onClick={() => load(true)}>{busy ? "Refreshing…" : "Refresh"}</button>
-          <span style={{ fontSize: 11.5, color: C.muted }}>Built {new Date(d.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}{d.cached ? " (cached)" : ""} · Sizer: Sizing (old console) tab until the new one lands</span>
+          <span style={{ fontSize: 11.5, color: C.muted }}>Built {new Date(d.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}{d.cached ? " (cached)" : ""}</span>
         </div>
       </Card>
     </div>
