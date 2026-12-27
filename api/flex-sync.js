@@ -22,7 +22,7 @@
 // reaches Discord is lib/flex.js's summary, which carries symbols and counts and no sizes.
 
 import { kvGetJson, kvSetJson, kvSetJsonEx, kvConfigured, CONSOLE_KEY, FLEX_NOTE_KEY, CASHBOOK_KEY, OPTION_MARKS_KEY, CONSOLE_SNAP_PREFIX, CONSOLE_SNAPS_KEY } from '../lib/kv.js';
-import { restoreNotes, pickSnapshot } from '../lib/bookRestore.js';
+import { restoreNotes, pickSnapshot, restoreRows, dropPhantomCloses } from '../lib/bookRestore.js';
 import { nextRev } from '../lib/consoleRev.js';
 
 // What the channel was last told. Only the SIGNATURE, so this can never become a second copy of
@@ -82,24 +82,35 @@ async function goLive({ stored, rows, statement, xml, asOf }) {
   if (!notes0?.groups) return { ok: false, why: 'no v2 notes yet' };
   // ONCE: the tags and share opening dates the switch-over dropped (lib/bookRestore.js), from the
   // newest console rollback copy taken before the first live sync, the Desk's books where it has none.
-  let notes = notes0, restored = pubDoc?.restored || null;
-  if (!restored) {
+  let notes = notes0, restored = pubDoc?.restored || null, rowsIn = rows;
+  const firstRestore = !restored;
+  if (firstRestore) {
     try {
       const label = pickSnapshot((await kvGetJson(CONSOLE_SNAPS_KEY).catch(() => null)) || [], BOOK2_SWITCH_AT);
       const copy = label ? await kvGetJson(CONSOLE_SNAP_PREFIX + label).catch(() => null) : null;
       const desk = await kvGetJson(DESK_RULES_KEY).catch(() => null);
       const r = restoreNotes(notes0, { snapshotRows: copy?.rows || [], desk, liveFrom: BOOK2_LIVE_FROM });
-      notes = r.notes;
-      restored = { at: new Date().toISOString(), snapshot: label ? { label, at: copy?.takenAt || null } : null, counts: r.counts };
-      console.log(`book2 restore: copy ${label ? 'found' : 'none'} · tags ${r.counts.tag} · from Desk ${r.counts.tagFromDesk} · opening dates ${r.counts.opened}`);
+      // The console rows too, closed ones included: a trade closed since 22 Dec kept the redated fill.
+      const rr = restoreRows(rows, { snapshotRows: copy?.rows || [], liveFrom: BOOK2_LIVE_FROM });
+      notes = r.notes; rowsIn = rr.rows;
+      restored = { at: new Date().toISOString(), snapshot: label ? { label, at: copy?.takenAt || null } : null, counts: { ...r.counts, rowTags: rr.counts.tag, rowDates: rr.counts.opened } };
+      console.log(`book2 restore: copy ${label ? 'found' : 'none'} · tags ${r.counts.tag} · from Desk ${r.counts.tagFromDesk} · opening dates ${r.counts.opened} · console rows: tags ${rr.counts.tag}, dates ${rr.counts.opened}`);
     } catch { console.error('book2 restore failed'); }
   }
   let trades = [];
   try { trades = parseTrades(xml); } catch { /* closes fall back to expiry or the last mark */ }
-  const withD = rows.map(r => ({ ...r, derived: derivePosition(r.fills || [], { multiplier: r.multiplier, side: r.side }) }));
+  const withD = rowsIn.map(r => ({ ...r, derived: derivePosition(r.fills || [], { multiplier: r.multiplier, side: r.side }) }));
   const pub = publishBook({ consoleRows: withD, notes, baseline: pubDoc?.baseline || null, positions: statement.positions, trades, asOf });
   const at = new Date().toISOString();
-  const rowsOut = pub.rows.map(({ derived: _d, ...r }) => r);
+  // ONCE, with the restore: the 0R "closes at cost" of old rows that were folded into a grouping
+  // (lib/bookRestore.js dropPhantomCloses); publishBook no longer makes them.
+  let keep = pub.rows;
+  if (firstRestore && restored) {
+    const ph = dropPhantomCloses(pub.rows);
+    keep = ph.rows; restored.counts.phantomCloses = ph.ids.length;
+    console.log(`book2 restore: phantom closes removed ${ph.ids.length}`);
+  }
+  const rowsOut = keep.map(({ derived: _d, ...r }) => r);
   const ok = await kvSetJson(CONSOLE_KEY, { ...stored, rows: rowsOut, updatedAt: at, rev: nextRev(stored), book2Live: { at, asOf } });
   if (!ok) return { ok: false, why: 'Redis write failed: the old rows stand' };
   await kvSetJson(BOOK2_NOTES_KEY, pub.notes);

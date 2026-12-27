@@ -1,6 +1,8 @@
 // test/bookRestore.test.mjs — putting back the tags and share opening dates the switch-over dropped
 // (lib/bookRestore.js, 27 Dec 2026). Made-up tickers and sizes only.
-import { restoreNotes, pickSnapshot, DESK_TO_TAG } from '../lib/bookRestore.js';
+import { restoreNotes, pickSnapshot, DESK_TO_TAG, restoreRows, contractKeys, dropPhantomCloses } from '../lib/bookRestore.js';
+import { publishBook } from '../lib/bookPublish.js';
+import { derivePosition } from '../lib/positions.js';
 import { buildBook, NOTE_FIELDS } from '../lib/bookEngine.js';
 import { applyBookEdit } from '../lib/bookEdits.js';
 let pass = 0, fail = 0;
@@ -43,6 +45,41 @@ eq('a single row carries its tag and is dated from its opening date', [row?.tag,
 const base = { groups: {}, singles: { '201': { id: 'ZZS-flex-201' } }, retired: {}, pairs: {}, edits: [] };
 eq('the drawer can set a tag', applyBookEdit(base, { op: 'note', id: 'ZZS-flex-201', fields: { tag: 'hedge' } }).notes?.singles['201'].tag, 'hedge');
 eq('and only one of the four', /tag: one of/.test(applyBookEdit(base, { op: 'note', id: 'ZZS-flex-201', fields: { tag: 'yolo' } }).error || ''), true);
+
+// ── the console rows, closed ones included, and the phantom closes (27 Dec 2026) ──
+{
+  const rows = [
+    { id: 'ZZS-flex-101', fills: [{ date: '2026-12-21', side: 'buy', qty: 10, price: 5 }, { date: '2026-12-24', side: 'sell', qty: 10, price: 4 }], closedBy: 'ibkr' },
+    { id: 'ZZQ-flex-102', tag: 'swing', fills: [{ date: '2026-12-21', side: 'buy', qty: 1, price: 5 }] },
+    { id: 'NEW-1', fills: [{ date: '2026-12-23', side: 'buy', qty: 1, price: 5 }] },
+  ];
+  const r = restoreRows(rows, { snapshotRows, liveFrom: '2026-12-21' });
+  eq('a closed row gets its tag and real opening date back', [r.rows[0].tag, r.rows[0].fills[0].date, r.rows[0].fills[1].date], ['position', '2026-09-15', '2026-12-24']);
+  eq('a set tag stays; the date still comes back', [r.rows[1].tag, r.rows[1].fills[0].date], ['swing', '2026-08-01']);
+  eq('a row the copy never saw is left alone', r.rows[2], rows[2]);
+  eq('row counts', r.counts, { tag: 1, opened: 2 });
+}
+eq('contract keys: legs by what they are, shares by root, a leg-less option by nothing',
+  [contractKeys({ symbol: 'ZZT', legs: [{ expiry: '2027-03-19', right: 'P', strike: 100 }] }), contractKeys({ symbol: '0981.HK' }), contractKeys({ symbol: 'ZZT 100P' })],
+  [['ZZT|2027-03-19|P|100'], ['981'], []]);
+{
+  const leg = (strike) => ({ expiry: '2027-03-19', right: 'P', strike, side: 'long', ratio: 1 });
+  const open = { id: 'G', symbol: 'ZZT', legs: [leg(100), { ...leg(90), side: 'short' }], derived: { status: 'open' } };
+  const phantom = { id: 'A', symbol: 'ZZT', legs: [leg(100)], closedBy: 'ibkr', fills: [{ note: 'x' }, { note: 'closed at IBKR before this statement; closed here at cost (the journal has the real fill)' }], derived: { status: 'closed' } };
+  const real = { ...phantom, id: 'B', legs: [leg(80)] };
+  const sold = { ...phantom, id: 'C', fills: [{ note: 'x' }, { note: 'IBKR closing fill' }] };
+  const d = dropPhantomCloses([open, phantom, real, sold]);
+  eq('a close at cost whose contracts are still held is dropped; a real close or one not held stays', [d.ids, d.rows.map(x => x.id)], [['A'], ['G', 'B', 'C']]);
+}
+{
+  // publishBook: two old single-leg rows (no contract ids) folded into one saved group are not closed.
+  const pos = (conid, strike, qty) => ({ conid, symbol: `ZZT ${strike}P`, root: 'ZZT', assetCategory: 'OPT', currency: 'USD', qty, multiplier: 100, costBasisPrice: 5, markPrice: 6, expiry: '20270319', strike, putCall: 'P' });
+  const old = (id, strike, side) => { const fills = [{ id: 'f', date: '2026-11-02', side: side === 'short' ? 'sell' : 'buy', qty: 2, price: 5 }];
+    return { id, symbol: 'ZZT', side, multiplier: 100, legs: [{ expiry: '2027-03-19', right: 'P', strike, side: 'long', ratio: 1 }], fills, derived: derivePosition(fills, { multiplier: 100, side }) }; };
+  const notes = { groups: { G: { legs: [{ conid: '1', ratio: 1, sign: 1 }, { conid: '2', ratio: 1, sign: -1 }] } }, singles: {}, retired: {}, pairs: {}, edits: [] };
+  const p = publishBook({ consoleRows: [old('A', 100, 'long'), old('B', 90, 'short')], notes, baseline: null, positions: [pos('1', 100, 2), pos('2', 90, -2)], trades: [], asOf: '2026-12-24' });
+  eq('old rows folded into a group leave as merged, with no 0R close', [p.closes.map(c => c.why), p.rows.filter(r => r.closedBy).length], [['merged', 'merged'], 0]);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
