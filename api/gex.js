@@ -39,6 +39,9 @@ import { healthSummary, transitionRuns, confirmMinVerdict } from '../lib/occHeal
 import { feedBoard, resolveSpot } from '../lib/gexFeedBoard.js';
 import { serveTape } from '../lib/tapeRoute.js';
 import { GLOBAL_OVERVIEW_KEY } from '../lib/globalMacro.js';
+import { marketTapeNow } from '../lib/marketTape.js';
+import { yahooChart, yahooBars, nyAtUtc } from '../lib/yahoo.js';
+import { localDateIn, localMinutesOfDay } from '../lib/sessions.js';
 
 // ── THE READ-ONLY FEED ───────────────────────────────────────────────────────
 // For a consumer that cannot send an auth header. The slug (32 random bytes, minted below and
@@ -107,6 +110,15 @@ async function mcpTool(name, args) {
         ratio_rows: o.ratios || [], fx_rows: o.fx || [], cross_rows: o.cross || [] };
       return /\b(nlv|qty|journal)\b/i.test(JSON.stringify(out)) ? toolError('overview unavailable') : toolOk(out);
     } catch { return toolError('overview unavailable'); }
+  }
+  if (name === 'get_tape') {
+    // The market tape (lib/marketTape.js): Yahoo quotes, QQQ/SPY levels and the ratio cards, cached a minute.
+    try {
+      const out = await marketTapeNow({ chart: (s) => yahooChart(s), bars: yahooBars, nyAtUtc, marketState, localDateIn, localMinutesOfDay,
+        kv: { get: kvGetJson, setEx: kvSetJsonEx } });
+      if (!out.quotes.some(q => q.available)) return toolError('tape unavailable — the price feed answered nothing');
+      return /\b(nlv|qty|journal)\b/i.test(JSON.stringify(out)) ? toolError('tape unavailable') : toolOk(out);
+    } catch { return toolError('tape unavailable'); }
   }
   if (name === 'get_signal_board') {
     // The Signal Board, as /api/indicators?board=1 serves it; the same leak check as the boards.
