@@ -1147,5 +1147,13 @@
   "tier": 2,
   "time": "14:00",
   "tz": "America/New_York"
+ },
+ {
+  "date": "2026-12-31",
+  "title": "China official PMI (Dec)",
+  "region": "ASIA",
+  "tier": 2,
+  "time": "09:30",
+  "tz": "Asia/Shanghai"
  }
 ]
