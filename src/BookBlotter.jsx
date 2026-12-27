@@ -3,7 +3,7 @@
 // short list of what needs Stu, and a drawer per position. Edits (group, ungroup, keep a grouping)
 // post to /api/flex-sync?book2=edit (lib/bookEdits.js); quantities are never edited. Private: the
 // console's signed-in session.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { C, alpha } from "./theme.js";
 import { Card, SLabel } from "./ui.jsx";
 
@@ -210,10 +210,39 @@ function Drawer({ row, allRows, pairs, books, onEdit, busy }) {
   );
 }
 
+// Rows grouped for the table: books in their own order (Core first, Unlabelled last), anything else
+// alphabetical.
+function groupRows(rows, by, bookOrder = []) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = (by === "expiry" ? r.expiry || "No expiry" : by === "pair" ? r.pair?.name || "Not paired" : r[by]) || "Other";
+    m.set(k, [...(m.get(k) || []), r]);
+  }
+  const order = by === "group" ? bookOrder : null;
+  return [...m.entries()].sort(([a], [b]) => (order ? order.indexOf(a) - order.indexOf(b) : String(a).localeCompare(String(b))));
+}
+// {currency: sum} of a field, skipping blanks.
+function sumBy(rows, key, val) {
+  const out = {};
+  for (const r of rows) { const v = val(r); if (Number.isFinite(v)) out[key(r)] = (out[key(r)] || 0) + v; }
+  return out;
+}
+const todayIso = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+const dayDiff = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
+const daysSince = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) ? `${dayDiff(d, todayIso())}d` : "—");
+// The nearest date that matters: the hard exit date or the first expiry, with days to go.
+function nextDate(r) {
+  const ds = [[r.hardDate, "exit"], [r.expiry, "expiry"]].filter(([x]) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ""))).sort(([a], [b]) => a.localeCompare(b));
+  if (!ds.length) return null;
+  const [date, what] = ds[0], n = dayDiff(todayIso(), date);
+  return { text: `${what} ${date.slice(5)} · ${n}d`, soon: n <= 14 };
+}
+
 export function BookBlotter() {
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
   const [by, setBy] = useState("group");
+  const [view, setView] = useState("all");
   const [pick, setPick] = useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
@@ -234,72 +263,96 @@ export function BookBlotter() {
     setBusy(false);
     return ok;
   };
-  const grouped = useMemo(() => {
-    const m = new Map();
-    for (const r of d?.rows || []) {
-      const k = (by === "expiry" ? r.expiry || "No expiry" : by === "pair" ? r.pair?.name || "Not paired" : r[by]) || "Other";
-      m.set(k, [...(m.get(k) || []), r]);
-    }
-    // Books in their own order (Core first, Unlabelled last); anything else alphabetical.
-    const order = by === "group" ? (d?.groups || []) : null;
-    return [...m.entries()].sort(([a], [b]) => (order ? order.indexOf(a) - order.indexOf(b) : String(a).localeCompare(String(b))));
-  }, [d, by]);
-  const title = "Blotter";
+  const title = "Positions";
   if (err) return <Card><SLabel>{title}</SLabel><div style={{ color: C.amber, fontWeight: 700, fontSize: 12.5 }}>Could not load: {err}</div></Card>;
   if (!d) return <Card><SLabel>{title}</SLabel><div style={{ color: C.muted, fontSize: 12.5 }}>Loading…</div></Card>;
   if (!d.ok) return <Card><SLabel>{title}</SLabel><div style={{ color: C.mid, fontSize: 12.5 }}>{d.why}</div></Card>;
-  const row = (d.rows || []).find(r => r.id === pick) || d.rows[0] || null;
+  const all = d.rows || [];
+  const shown = view === "all" ? all : all.filter(r => (r.book || "none") === view);
+  const grouped = groupRows(shown, by, d.groups);
+  // Nothing picked: the first row as the table shows it.
+  const row = shown.find(r => r.id === pick) || all.find(r => r.id === pick) || grouped[0]?.[1]?.[0] || null;
   const th = { ...LBL, textAlign: "left", padding: "4px 8px", whiteSpace: "nowrap" };
-  const td = { padding: "6px 8px", fontSize: 13, color: C.text, borderTop: "1px solid " + C.bdr, whiteSpace: "nowrap" };
+  const td = { padding: "7px 8px", fontSize: 13, color: C.text, borderTop: "1px solid " + C.bdr, whiteSpace: "nowrap" };
   const tdn = { ...td, textAlign: "right", fontVariantNumeric: "tabular-nums" };
+  const tone = (x) => (x == null ? C.muted : x >= 0 ? C.green : C.red);
+  // THE STRIP (Book redesign B2): what a PM reads before the list. P&L is summed per currency,
+  // never converted here; USD leads, the rest are named.
+  const byCcy = sumBy(all, r => r.currency || "USD", r => r.pnl);
+  const usd = byCcy.USD ?? null;
+  const other = Object.entries(byCcy).filter(([c]) => c !== "USD");
+  const hedgeValue = sumBy(all.filter(r => r.book === "hedge"), r => r.currency || "USD", r => r.value).USD ?? null;
+  const unlabelled = all.filter(r => !r.book).length;
+  const views = [["all", "All", all.length], ...(d.books || []).map(b => [b.id, b.label, all.filter(r => r.book === b.id).length]).filter(([, , n]) => n),
+    ...(unlabelled ? [["none", "Unlabelled", unlabelled]] : [])];
+  const tile = (label, value, color, sub) => (
+    <div style={{ background: C.surf, border: "1px solid " + C.bdr, borderRadius: 10, padding: "8px 10px", minWidth: 0 }}>
+      <div style={LBL}>{label}</div>
+      <div style={{ fontSize: 19, fontWeight: 900, color: color || C.text, fontVariantNumeric: "tabular-nums" }}>{value}</div>
+      {sub && <div style={{ fontSize: 11.5, color: C.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</div>}
+    </div>
+  );
+  const pickRow = (id) => {
+    setPick(id);
+    // On a narrow screen the drawer sits under the list: bring it into view.
+    if (typeof window !== "undefined" && window.innerWidth < 900) setTimeout(() => document.getElementById("position-drawer")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
   return (
-    <div style={{ display: "grid", gap: 14 }}>
-      <Card>
-        <SLabel>{title}</SLabel>
-        <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", columnGap: 12, rowGap: 3, fontSize: 12.5 }}>
-          <div style={LBL}>Positions</div><div style={{ color: C.mid }}>{d.counts.rows} from IBKR's statement of {d.asOf}</div>
-          <div style={LBL}>Marks</div><div style={{ color: C.mid }}>IBKR close of {d.asOf}; live marks come with the switch-over</div>
-          <div style={LBL}>vs IBKR live</div><div style={{ color: d.live?.ok ? C.green : C.amber }}>{d.live ? (d.live.ok ? "in step" : "differs: see Needs you") : "no live snapshot yet"}{d.live?.cashEquivalents?.length ? ` · ${d.live.cashEquivalents.join(", ")} in cash` : ""}</div>
-          <div style={LBL}>Book of record</div><div style={{ color: C.mid }}>{d.bookLive ? "this book: open positions from IBKR each sync" : "the Console, until the switch-over"}</div>
-        </div>
-      </Card>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: 14, alignItems: "start" }}>
-        <div style={{ display: "grid", gap: 8 }}>
-          {note && <div style={{ fontSize: 12.5, fontWeight: 700, color: note.ok ? C.green : C.red }}>{note.text}</div>}
-          <Inbox items={d.inbox || []} onPick={setPick} onEdit={onEdit} busy={busy} />
-        </div>
-        <Drawer key={row?.id || "none"} row={row} allRows={d.rows} pairs={d.pairs} books={d.books} onEdit={onEdit} busy={busy} />
+    <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: 8, minWidth: 0 }}>
+        {tile("Open P&L", usd == null ? "—" : `${money(usd)} USD`, tone(usd), other.length ? other.map(([c, v]) => `${money(v)} ${c}`).join(" · ") : "IBKR close")}
+        {tile("Needs you", String((d.inbox || []).length), (d.inbox || []).length ? C.amber : C.green, (d.inbox || []).length ? "below the strip" : "nothing waiting")}
+        {tile("Positions", String(all.length), null, (d.books || []).map(b => [b.label, all.filter(r => r.book === b.id).length]).filter(([, n]) => n).map(([l, n]) => `${l} ${n}`).join(" · "))}
+        {tile("Hedges worth", hedgeValue == null ? "—" : `${num(hedgeValue, 0)} USD`, null, "marked value of the Hedges book")}
+        {tile("vs IBKR live", d.live ? (d.live.ok ? "In step" : "Differs") : "—", d.live ? (d.live.ok ? C.green : C.amber) : C.muted, `statement of ${d.asOf}`)}
       </div>
-      <Card>
-        <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <span style={LBL}>Group by</span>
-          {GROUP_BY.map(([k, l]) => (
-            <button key={k} id={`blotter-by-${k}`} onClick={() => setBy(k)}
-              style={{ fontSize: 12.5, fontWeight: 700, padding: "5px 10px", borderRadius: 8, cursor: "pointer", border: "1.5px solid " + C.bdr, background: by === k ? C.text : "transparent", color: by === k ? C.surf : C.text }}>{l}</button>
-          ))}
+      {note && <div style={{ fontSize: 12.5, fontWeight: 700, color: note.ok ? C.green : C.red }}>{note.text}</div>}
+      {(d.inbox || []).length > 0 && <Inbox items={d.inbox || []} onPick={pickRow} onEdit={onEdit} busy={busy} />}
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+        {views.map(([k, l, n]) => (
+          <button key={k} id={`positions-view-${k}`} onClick={() => setView(k)}
+            style={{ fontSize: 12.5, fontWeight: 700, padding: "6px 11px", borderRadius: 999, cursor: "pointer", border: "1.5px solid " + C.bdr, background: view === k ? C.text : "transparent", color: view === k ? C.surf : C.text }}>{l} <span style={{ opacity: 0.6 }}>{n}</span></button>
+        ))}
+        <span style={{ ...LBL, marginLeft: "auto" }}>Group</span>
+        <select id="positions-group" value={by} onChange={e => setBy(e.target.value)} style={{ fontSize: 12.5, padding: "5px 8px", borderRadius: 8, border: "1.5px solid " + C.bdr, background: C.surf, color: C.text }}>
+          {GROUP_BY.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", gap: 12, alignItems: "start", minWidth: 0 }}>
+        <Card style={{ minWidth: 0 }}>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ borderCollapse: "collapse", width: "100%" }}>
+              <thead><tr><th style={th}>Position</th><th style={{ ...th, textAlign: "right" }}>P&amp;L</th><th style={{ ...th, textAlign: "right" }}>%</th><th style={{ ...th, textAlign: "right" }}>Held</th><th style={th}>Next</th><th style={th}>Rules</th></tr></thead>
+              <tbody>
+                {grouped.map(([g, rs]) => {
+                  const sub = sumBy(rs, r => r.currency || "USD", r => r.pnl).USD;
+                  return [
+                    <tr key={"g" + g}><td colSpan={6} style={{ ...td, ...LBL, background: alpha(C.bdr, 0x40) }}>{g} · {rs.length}{sub != null ? <span style={{ float: "right", color: tone(sub) }}>{money(sub)} USD</span> : null}</td></tr>,
+                    ...rs.map(r => {
+                      const nx = nextDate(r);
+                      return (
+                        <tr key={r.id} onClick={() => pickRow(r.id)} style={{ cursor: "pointer", background: row?.id === r.id ? alpha(C.blue, 0x12) : "transparent", boxShadow: row?.id === r.id ? `inset 3px 0 ${C.blue}` : "none" }}>
+                          <td style={{ ...td, whiteSpace: "normal" }}><b>{r.label}</b>{r.side === "short" ? " · short" : ""}{r.pair && by !== "pair" ? <span style={{ color: C.muted, fontSize: 12 }}> · {r.pair.name}</span> : null}
+                            <div style={{ fontSize: 11.5, color: C.muted }}>{num(r.qty, 4)} @ {num(r.avg, 4)} · mark {num(r.mark, 4)}{r.currency !== "USD" ? ` ${r.currency}` : ""}</div></td>
+                          <td style={{ ...tdn, color: tone(r.pnl) }}>{money(r.pnl)}</td>
+                          <td style={{ ...tdn, color: tone(r.pnlPct) }}>{pct(r.pnlPct)}</td>
+                          <td style={{ ...tdn, color: C.mid }}>{daysSince(r.opened)}</td>
+                          <td style={{ ...td, color: nx?.soon ? C.amber : C.mid }}>{nx ? nx.text : "—"}</td>
+                          <td style={{ ...td, color: r.rules.hit ? C.red : r.rules.due ? C.amber : r.rules.near ? C.amber : C.muted }}>{r.rules.total ? `${r.rules.hit ? r.rules.hit + " hit" : r.rules.due ? r.rules.due + " due" : r.rules.near ? r.rules.near + " near" : "ok"} · ${r.rules.total}` : "—"}</td>
+                        </tr>
+                      );
+                    }),
+                  ];
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div style={{ fontSize: 11.5, color: C.muted, marginTop: 8 }}>From IBKR's statement of {d.asOf} · marks at IBKR's close · {d.bookLive ? "this is the book of record" : "the Console is the book of record until the switch-over"}{d.live?.cashEquivalents?.length ? ` · ${d.live.cashEquivalents.join(", ")} in cash` : ""}</div>
+        </Card>
+        <div id="position-drawer" style={{ position: "sticky", top: 12, minWidth: 0 }}>
+          <Drawer key={row?.id || "none"} row={row} allRows={all} pairs={d.pairs} books={d.books} onEdit={onEdit} busy={busy} />
         </div>
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ borderCollapse: "collapse", width: "100%" }}>
-            <thead><tr><th style={th}>Position</th><th style={{ ...th, textAlign: "right" }}>Qty</th><th style={{ ...th, textAlign: "right" }}>Entry</th><th style={{ ...th, textAlign: "right" }}>Mark</th><th style={{ ...th, textAlign: "right" }}>P&amp;L</th><th style={{ ...th, textAlign: "right" }}>%</th><th style={th}>Rules</th></tr></thead>
-            <tbody>
-              {grouped.map(([g, rs]) => [
-                <tr key={"g" + g}><td colSpan={7} style={{ ...td, ...LBL, background: alpha(C.bdr, 0x40) }}>{g} · {rs.length}</td></tr>,
-                ...rs.map(r => (
-                  <tr key={r.id} onClick={() => setPick(r.id)} style={{ cursor: "pointer", background: row?.id === r.id ? alpha(C.blue, 0x12) : "transparent" }}>
-                    <td style={td}>{r.label}{r.side === "short" ? " · short" : ""}{r.pair && by !== "pair" ? <span style={{ color: C.muted, fontSize: 12 }}> · {r.pair.name}</span> : null}</td>
-                    <td style={tdn}>{num(r.qty, 4)}</td>
-                    <td style={tdn}>{num(r.avg, 4)}</td>
-                    <td style={tdn}>{num(r.mark, 4)}</td>
-                    <td style={{ ...tdn, color: r.pnl == null ? C.muted : r.pnl >= 0 ? C.green : C.red }}>{money(r.pnl)} {r.currency !== "USD" ? r.currency : ""}</td>
-                    <td style={{ ...tdn, color: r.pnlPct == null ? C.muted : r.pnlPct >= 0 ? C.green : C.red }}>{pct(r.pnlPct)}</td>
-                    <td style={{ ...td, color: r.rules.hit ? C.red : r.rules.due ? C.amber : C.muted }}>{r.rules.total ? `${r.rules.hit ? r.rules.hit + " hit" : r.rules.due ? r.rules.due + " due" : "ok"} · ${r.rules.total}` : "—"}</td>
-                  </tr>
-                )),
-              ])}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      </div>
     </div>
   );
 }
