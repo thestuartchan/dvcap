@@ -21,7 +21,8 @@
 // The statement's own numbers are in the RESPONSE, which goes to the caller. The only thing that
 // reaches Discord is lib/flex.js's summary, which carries symbols and counts and no sizes.
 
-import { kvGetJson, kvSetJson, kvSetJsonEx, kvConfigured, CONSOLE_KEY, FLEX_NOTE_KEY, CASHBOOK_KEY, OPTION_MARKS_KEY } from '../lib/kv.js';
+import { kvGetJson, kvSetJson, kvSetJsonEx, kvConfigured, CONSOLE_KEY, FLEX_NOTE_KEY, CASHBOOK_KEY, OPTION_MARKS_KEY, CONSOLE_SNAP_PREFIX, CONSOLE_SNAPS_KEY } from '../lib/kv.js';
+import { restoreNotes, pickSnapshot } from '../lib/bookRestore.js';
 import { nextRev } from '../lib/consoleRev.js';
 
 // What the channel was last told. Only the SIGNATURE, so this can never become a second copy of
@@ -71,12 +72,28 @@ async function shadowBook({ rows, statement, xml, asOf, write }) {
 }
 // ── BOOK V2 LIVE ──
 const BOOK2_LIVE_FROM = '2026-12-21';
+// The first live sync wrote the console at 12:00 UTC on 22 Dec: a rollback copy older than that holds the old rows.
+const BOOK2_SWITCH_AT = '2026-12-22T12:00:00Z';
 const book2Live = (asOf) => String(process.env.BOOK2_LIVE || '').trim().toLowerCase() !== 'off' && !!asOf && asOf >= BOOK2_LIVE_FROM;
 // The console's rows rewritten from Book v2: open rows from IBKR and the notes, closed rows kept,
 // note fields changed on the console pulled in first. Counts and ids only in the answer.
 async function goLive({ stored, rows, statement, xml, asOf }) {
-  const [notes, pubDoc, shadow] = await Promise.all([kvGetJson(BOOK2_NOTES_KEY), kvGetJson(BOOK2_PUBLISH_KEY).catch(() => null), kvGetJson(BOOK2_SHADOW_KEY).catch(() => null)]);
-  if (!notes?.groups) return { ok: false, why: 'no v2 notes yet' };
+  const [notes0, pubDoc, shadow] = await Promise.all([kvGetJson(BOOK2_NOTES_KEY), kvGetJson(BOOK2_PUBLISH_KEY).catch(() => null), kvGetJson(BOOK2_SHADOW_KEY).catch(() => null)]);
+  if (!notes0?.groups) return { ok: false, why: 'no v2 notes yet' };
+  // ONCE: the tags and share opening dates the switch-over dropped (lib/bookRestore.js), from the
+  // newest console rollback copy taken before the first live sync, the Desk's books where it has none.
+  let notes = notes0, restored = pubDoc?.restored || null;
+  if (!restored) {
+    try {
+      const label = pickSnapshot((await kvGetJson(CONSOLE_SNAPS_KEY).catch(() => null)) || [], BOOK2_SWITCH_AT);
+      const copy = label ? await kvGetJson(CONSOLE_SNAP_PREFIX + label).catch(() => null) : null;
+      const desk = await kvGetJson(DESK_RULES_KEY).catch(() => null);
+      const r = restoreNotes(notes0, { snapshotRows: copy?.rows || [], desk, liveFrom: BOOK2_LIVE_FROM });
+      notes = r.notes;
+      restored = { at: new Date().toISOString(), snapshot: label ? { label, at: copy?.takenAt || null } : null, counts: r.counts };
+      console.log(`book2 restore: copy ${label ? 'found' : 'none'} · tags ${r.counts.tag} · from Desk ${r.counts.tagFromDesk} · opening dates ${r.counts.opened}`);
+    } catch { console.error('book2 restore failed'); }
+  }
   let trades = [];
   try { trades = parseTrades(xml); } catch { /* closes fall back to expiry or the last mark */ }
   const withD = rows.map(r => ({ ...r, derived: derivePosition(r.fills || [], { multiplier: r.multiplier, side: r.side }) }));
@@ -86,9 +103,9 @@ async function goLive({ stored, rows, statement, xml, asOf }) {
   const ok = await kvSetJson(CONSOLE_KEY, { ...stored, rows: rowsOut, updatedAt: at, rev: nextRev(stored), book2Live: { at, asOf } });
   if (!ok) return { ok: false, why: 'Redis write failed: the old rows stand' };
   await kvSetJson(BOOK2_NOTES_KEY, pub.notes);
-  await kvSetJson(BOOK2_PUBLISH_KEY, { at, asOf, baseline: pub.baseline, pulled: pub.pulled, closes: pub.closes });
+  await kvSetJson(BOOK2_PUBLISH_KEY, { at, asOf, baseline: pub.baseline, pulled: pub.pulled, closes: pub.closes, ...(restored ? { restored } : {}) });
   if (shadow) await kvSetJson(BOOK2_SHADOW_KEY, { ...shadow, at, rows: pub.rows.filter(r => r.derived?.status === 'open'), findings: pub.findings, live: true, pairs: pub.notes.pairs || {} });
-  return { ok: true, counts: pub.counts, pulled: pub.pulled.map(p => p.id), closed: pub.closes.map(c => `${c.id} (${c.why})`) };
+  return { ok: true, counts: pub.counts, pulled: pub.pulled.map(p => p.id), closed: pub.closes.map(c => `${c.id} (${c.why})`), ...(restored && !pubDoc?.restored ? { restored: restored.counts } : {}) };
 }
 const PENDING_TTL_S = 15 * 60;
 // The function has 60 seconds (vercel.json). The ranged exit read gets what the day's statement
