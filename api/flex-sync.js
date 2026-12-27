@@ -128,6 +128,7 @@ import { parseOptionEae, eaeSectionPresent } from '../lib/optionExpiry.js';
 import { optionPlans, positionsByContract, costsByContract, planLine, planFix, autoApplies, onlyExpiries, applyPlans, ledgerWindow, sameTradeCards, sameTradeLine, rolledContracts, coveredBy, entrylessCards, entrylessLine } from '../lib/optionLedger.js';
 import { buildBook, migrateRows, compareBooks, BOOK2_NOTES_KEY, BOOK2_SHADOW_KEY, BOOK2_PUBLISH_KEY, NOTES_VERSION } from '../lib/bookEngine.js';
 import { bookRiskPayload } from '../lib/bookRiskFeed.js';
+import { IDEAS_KEY, pipelineView } from '../lib/ideas.js';
 import { BOOK2_RISK_PX_KEY, fxSymbolsOf, ratesFrom } from '../lib/bookRisk.js';
 import { yahooDailyMap } from '../lib/yahoo.js';
 import { bookContracts, IBKR_POSITIONS_KEY } from '../lib/ibkrPositions.js';
@@ -939,6 +940,20 @@ export default async function handler(req, res) {
       if (!(await kvSetJson(DESK_RULES_KEY, r.mirror))) return res.status(200).json({ ok: false, why: 'the rule could not be saved' });
       return res.status(200).json({ ok: true, ...(r.rule ? { rule: r.rule } : {}), ...(r.removed ? { removed: r.removed } : {}), note: 'checked at the next 16:20 New York close' });
     } catch { console.error('book2 rule failed'); return res.status(200).json({ ok: false, why: 'the rule could not be saved' }); }
+  }
+  // ?book2=pipeline — the Pipeline (lib/ideas.js, Book redesign B6): Trading Ideas cards (copied by the
+  // 16:38 run's put_ideas), staged plans and how far each has filled, the positions they became, and
+  // the UAE basket's working buys. Private, never cached.
+  if (String(req.query?.book2 ?? '') === 'pipeline') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+      const [ideasDoc, plansDoc, shadow, uae] = await Promise.all([kvGetJson(IDEAS_KEY).catch(() => null), kvGetJson(PLANS_KEY).catch(() => null),
+        kvGetJson(BOOK2_SHADOW_KEY).catch(() => null), within(uaeIncomePayload().catch(() => null), 6000)]);
+      const held = (shadow?.rows || []).filter(r => r?.derived?.status === 'open').map(r => ({ id: r.id, symbol: r.symbol }));
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+      return res.status(200).json(pipelineView({ ideasDoc, plans: plansDoc?.plans || {}, held, uae: uae?.rows || [], today }));
+    } catch { console.error('book2 pipeline failed'); return res.status(200).json({ ok: false, why: 'the pipeline could not be read' }); }
   }
   // ?book2=journal (GET from, to, kind, scope) — Results (Book redesign B5): every closed trade with its
   // plan, R and Stu's notes, and the summary stats (lib/journalBook.js readTradeJournal, the same read

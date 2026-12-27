@@ -55,8 +55,8 @@ const setup = withSnap({ id: 'zzu-1', symbol: 'ZZU', multiplier: 1, fills: [], l
   ok('and it says the data is private', /private/i.test(init.result.instructions));
   const list = await bookRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { snapshot });
   // 10 Dec 2026: the trade journal's five tools joined (lib/journalBook.js; test/tradeJournal.test.mjs).
-  eq('ten tools: the read, the Desk rules, the IBKR snapshot, a staged plan, book edits, and the trade journal', list.result.tools.map(t => t.name),
-     ['get_positions', 'put_desk_rules', 'put_ibkr_positions', 'put_plan', 'put_book_edit', 'get_journal', 'put_journal_note', 'put_rule_set', 'put_journal_import', 'put_journal_rebuild']);
+  eq('eleven tools: the read, the Desk rules, the Trading Ideas cards, the IBKR snapshot, a staged plan, book edits, and the trade journal', list.result.tools.map(t => t.name),
+     ['get_positions', 'put_desk_rules', 'put_ideas', 'put_ibkr_positions', 'put_plan', 'put_book_edit', 'get_journal', 'put_journal_note', 'put_rule_set', 'put_journal_import', 'put_journal_rebuild']);
   const call = await bookRpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_positions', arguments: {} } }, { snapshot });
   eq('get_positions answers the open book', JSON.parse(call.result.content[0].text).positions.map(p => p.symbol), ['ZZQ', 'ZZS']);
   const bad = await bookRpc({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_positions', arguments: { all: true } } }, { snapshot });
@@ -143,6 +143,17 @@ const req = (token, body, method = 'POST') => ({ method, query: { bookmcp: token
   eq('a cash equivalent at IBKR is the cash line, not a difference', [v.recon.ok, v.recon.diffs.length, v.recon.cashEquivalents], [true, 0, ['USFR']]);
   eq('findings carry no contract ids', Object.keys(v.findings[0]), ['kind', 'id', 'note']);
   eq('no shadow book, no block', book2View(null, snap, 'x'), null);
+}
+
+
+// ── put_ideas: the Trading Ideas cards for the Pipeline (Book redesign B6) ──
+{
+  const { bookRpc: rpc, checkBookArgs: chk } = await import('../lib/bookMcp.js');
+  eq('put_ideas: a bad card is refused before anything is stored', chk('put_ideas', { ideas: [{ ticker: 'ZZA' }] }).error, 'every card needs its id');
+  let stored = null;
+  const r = await rpc({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'put_ideas', arguments: { ideas: [{ id: 'zz-1', ticker: 'ZZA', status: 'ready' }] } } },
+    { snapshot: async () => [], putIdeas: async (a) => { stored = a; return { ok: true, at: '2026-12-27T00:00:00Z' }; } });
+  eq('put_ideas: stored and counted', [stored?.ideas?.[0]?.ticker, JSON.parse(r.result.content[0].text).cards], ['ZZA', 1]);
 }
 
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
