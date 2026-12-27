@@ -3,6 +3,6 @@
 // module that also exports a constant cannot hot-reload.
 export const PB_REGIONS = [
   { id: "asia", label: "🌏 Asia" },
-  { id: "eu",   label: "🇪🇺 Europe" },
-  { id: "us",   label: "🇺🇸 US" },
+  { id: "eu",   label: "🌍 Europe" },
+  { id: "us",   label: "🌎 US" },
 ];

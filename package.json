@@ -8,7 +8,7 @@
     "build": "node scripts/write-version.mjs && vite build",
     "lint": "eslint . --max-warnings 0",
     "preview": "vite preview",
-    "prebuild": "npm test && node scripts/check-test-summaries.mjs && node scripts/check-function-count.mjs && node scripts/check-undefined-refs.mjs && node scripts/check-undefined-idents.mjs && node scripts/check-required-props.mjs && node scripts/check-dead-components.mjs && node scripts/check-css-imported.mjs && node scripts/check-status-tokens.mjs && node scripts/check-theme-tokens.mjs && node scripts/check-warn-never-block.mjs && node scripts/check-ui-prose.mjs && node scripts/check-no-llm-feeds.mjs && node scripts/check-api-auth.mjs && node scripts/check-env-independent.mjs && eslint . --max-warnings 0",
+    "prebuild": "npm test && node scripts/check-test-summaries.mjs && node scripts/check-function-count.mjs && node scripts/check-undefined-refs.mjs && node scripts/check-undefined-idents.mjs && node scripts/check-required-props.mjs && node scripts/check-dead-components.mjs && node scripts/check-css-imported.mjs && node scripts/check-status-tokens.mjs && node scripts/check-theme-tokens.mjs && node scripts/check-warn-never-block.mjs && node scripts/check-ui-prose.mjs && node scripts/check-no-flag-emoji.mjs && node scripts/check-no-llm-feeds.mjs && node scripts/check-api-auth.mjs && node scripts/check-env-independent.mjs && eslint . --max-warnings 0",
     "check:status": "node scripts/check-status-tokens.mjs",
     "test": "node scripts/run-tests.mjs",
     "check:data": "node scripts/check-data-revert.mjs",

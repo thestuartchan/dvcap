@@ -1054,7 +1054,7 @@ function KoreaStressPanel({ korea }) {
   return (
     <Card style={{ borderTop: "4px solid " + cCol }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
-        <SLabel>🇰🇷 Korea Stress — local gate</SLabel>
+        <SLabel>Korea Stress — local gate</SLabel>
         <Pill label={cluster.toUpperCase()} color={cCol} />
       </div>
       <div style={{ color: cCol, fontSize: 13, fontWeight: 700, marginBottom: 14 }}>{note}</div>
