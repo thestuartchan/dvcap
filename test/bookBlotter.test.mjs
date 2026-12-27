@@ -61,7 +61,7 @@ eq('a row without a mark has no P&L, not a zero', blotterRow({ id: 'a', symbol: 
     { id: 'stop', kind: 'stop', text: 'Weekly close above 120', level: 120, cond: 'weekly_close_above', source: 'stu' },
     { id: 'new', kind: 'review', text: 'Review before expiry', level: null, cond: 'date 2027-03-01', source: 'draft' }] }] };
   const w = blotterView(shadow, { checks, desk }), r = w.rows.find(x => x.id === spreadId);
-  eq('a judged rule carries its words and its state', r.rules.list.find(x => x.id === 'tp'), { id: 'tp', kind: 'tp', text: 'Take profit at spread 9.00', level: 9, cond: 'cross_up', source: 'stu', state: 'hit', note: 'value above target' });
+  eq('a judged rule carries its words and its state', r.rules.list.find(x => x.id === 'tp'), { id: 'tp', kind: 'tp', text: 'Take profit at spread 9.00', level: 9, symbol: null, cond: 'cross_up', cadence: null, source: 'stu', state: 'hit', note: 'value above target' });
   eq('a rule written but not judged yet shows with no state; one judged but not in the mirror keeps its id',
     [r.rules.list.find(x => x.id === 'new').state, r.rules.list.find(x => x.id === 'time').text, r.rules.total], [null, '', 4]);
   eq('the inbox names the rule by its words', w.inbox.find(i => i.tag === 'Rule hit').text.includes('Take profit at spread 9.00'), true);

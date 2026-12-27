@@ -23,6 +23,7 @@
 
 import { kvGetJson, kvSetJson, kvSetJsonEx, kvConfigured, CONSOLE_KEY, FLEX_NOTE_KEY, CASHBOOK_KEY, OPTION_MARKS_KEY, CONSOLE_SNAP_PREFIX, CONSOLE_SNAPS_KEY } from '../lib/kv.js';
 import { restoreNotes, pickSnapshot, restoreRows, dropPhantomCloses } from '../lib/bookRestore.js';
+import { editRule } from '../lib/deskRuleEdits.js';
 import { nextRev } from '../lib/consoleRev.js';
 
 // What the channel was last told. Only the SIGNATURE, so this can never become a second copy of
@@ -922,6 +923,19 @@ export default async function handler(req, res) {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
       return res.status(200).json(await editBook2(body, { kv: { get: kvGetJson, set: kvSetJson }, by: 'console' }));
     } catch { console.error('book2 edit failed'); return res.status(200).json({ ok: false, why: 'the edit could not be saved' }); }
+  }
+  // ?book2=rule (POST {op: set | delete, dvcapId, rule | ruleId, name, side, group}) — a Desk rule
+  // written in the position drawer (Book redesign B3: dvcap is the rules' home; lib/deskRuleEdits.js).
+  if (String(req.query?.book2 ?? '') === 'rule') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (req.method !== 'POST') return res.status(405).json({ ok: false, why: 'an edit is a POST' });
+    try {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+      const r = editRule(await kvGetJson(DESK_RULES_KEY).catch(() => null), body);
+      if (r.error) return res.status(200).json({ ok: false, why: r.error });
+      if (!(await kvSetJson(DESK_RULES_KEY, r.mirror))) return res.status(200).json({ ok: false, why: 'the rule could not be saved' });
+      return res.status(200).json({ ok: true, ...(r.rule ? { rule: r.rule } : {}), ...(r.removed ? { removed: r.removed } : {}), note: 'checked at the next 16:20 New York close' });
+    } catch { console.error('book2 rule failed'); return res.status(200).json({ ok: false, why: 'the rule could not be saved' }); }
   }
   if (String(req.query?.book2 ?? '') === '1') {
     res.setHeader('Cache-Control', 'private, no-store');
