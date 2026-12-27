@@ -69,5 +69,17 @@ eq('a row without a mark has no P&L, not a zero', blotterRow({ id: 'a', symbol: 
   eq('no mirror: the judged rules as before', deskRuleList([{ id: 'a', state: 'ok', note: 'n' }]).map(x => [x.id, x.state, x.text]), [['a', 'ok', '']]);
 }
 
+
+// ── USD beside every row, at a named rate (currency audit, 27 Dec 2026) ──
+{
+  const hk = { conid: '71', symbol: 'ZZH', root: 'ZZH', assetCategory: 'STK', currency: 'HKD', qty: 100, multiplier: 1, costBasisPrice: 10, markPrice: 17.8, openDate: '2026-11-02' };
+  const jp = { conid: '72', symbol: 'ZZJ', root: 'ZZJ', assetCategory: 'STK', currency: 'JPY', qty: 1, multiplier: 1, costBasisPrice: 100, markPrice: 200, openDate: '2026-11-02' };
+  const bb = buildBook({ positions: [hk, jp], asOf: '2026-12-18' });
+  const v = blotterView({ rows: bb.rows, findings: [], asOf: '2026-12-18' }, { rates: { USD: 1, HKD: 7.8 }, rateSources: { HKD: 'HKD=X close 2026-12-24' } });
+  const h = v.rows.find(r => r.currency === 'HKD'), j = v.rows.find(r => r.currency === 'JPY');
+  eq('an HK row: HK$780 of P&L is $100 at 7.8', [h.pnl, h.pnlUsd], [780, 100]);
+  eq('a currency with no rate: no USD figure, and named', [j.pnlUsd, v.fx.map(f => [f.currency, f.rate, f.source])], [null, [['HKD', 7.8, 'HKD=X close 2026-12-24'], ['JPY', null, null]]]);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

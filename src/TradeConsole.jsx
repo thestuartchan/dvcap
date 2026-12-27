@@ -2686,7 +2686,7 @@ function FactorPanel({ rows, toBase, nlv, baseCcy, today, nlvAsOf = null, positi
           </div>
         )}
         <div style={{ fontSize: 10.5, color: C.muted, marginTop: 9, lineHeight: 1.5 }}>
-          β is book % per unit move on {nlv ? usd(nlv) : "NLV (set account equity for β)"}{nlv ? <> (<span style={{ color: nlvAge?.stale ? C.amber : undefined }}>{nlvAsOf ? `account equity as of ${nlvAsOf}${nlvAge?.days ? `, ${nlvAge.days}d ago` : ""}` : "account equity — no date recorded"}</span>, set in Settings)</> : null}; $ / unit is the slope itself. {fx.first} → {fx.last}, {fx.sessions} sessions{fx.short ? " — fewer than 60, so the 60 is what there is" : ""}.
+          β is book % per unit move on {nlv ? usd(nlv) : "NLV (set account equity for β)"}{nlv ? <> (<span style={{ color: nlvAge?.stale ? C.amber : undefined }}>{nlvAsOf ? `account equity as of ${nlvAsOf}${nlvAge?.days ? `, ${nlvAge.days}d ago` : ""}` : "account equity — no date recorded"}</span>, set in Settings)</> : null}; {baseCcy} / unit is the slope itself. {fx.first} → {fx.last}, {fx.sessions} sessions{fx.short ? " — fewer than 60, so the 60 is what there is" : ""}.
           Close to close, so intraday trades do not count. Shares, ETFs and futures at delta 1 per unit; options at today's delta on the underlying; futures on the continuous front month, roll days included. Faded rows: R² below {R2_WEAK.toFixed(2)}, loading not reliable.
           {skippedOpen.length > 0 && <> Held and not in it: {skippedOpen.map(s => `${s.label} (${s.why})`).join(", ")}.</>}
           {skippedClosed > 0 && <> {skippedClosed} closed line{skippedClosed === 1 ? "" : "s"} in the window could not be priced (no delta recorded) — their days are missing from "as held", and they are not in today's book.</>}
@@ -3494,7 +3494,8 @@ export function TradeConsole({ liveRegime, consensusRegime = null, creditDanger,
     // else the quote's — stated in the block as which.
     const root = underlyingOf(r);
     const opt = isDerivativeRow(r)
-      ? optionDerived(r, { greeks: feedGreeks, nlv: equityBase, today: todayISO,
+      // NLV in the ROW's currency: deltaNotional is in it, so an HK option's % of NLV was ~7.8× too big.
+      ? optionDerived(r, { greeks: feedGreeks, nlv: equityInPos, today: todayISO,
           spots: feedSpots[root] != null ? feedSpots : { ...feedSpots, [root]: underlyingPriceOf(r) } })
       : null;
     // WATCHING → OPEN → CLOSED → ARCHIVED, from the fills and the close stamp (lib/lifecycle.js).
@@ -4930,7 +4931,10 @@ export function TradeConsole({ liveRegime, consensusRegime = null, creditDanger,
           const mv = r.pnl.marketValue == null ? null : toBase(r.pnl.marketValue, r.currency || "USD");
           const un = r.pnl.unrealized == null ? null : toBase(r.pnl.unrealized, r.currency || "USD");
           const re = toBase(r.derived.realized, r);
-          return { ...r, mvBase: mv, unBase: un, reBase: re, totalBase: (un ?? 0) + (re ?? 0) };
+          // A row whose P&L exists but has no rate to the base is LEFT OUT and named below, never
+          // added in as zero (currency audit, 27 Dec 2026).
+          const noRate = (r.pnl.unrealized != null && un == null) || (!!r.derived.realized && re == null);
+          return { ...r, mvBase: mv, unBase: un, reBase: re, totalBase: (un ?? 0) + (re ?? 0), noRate };
         });
         // Margined rows are out of invested/cash/weight for the same reason, but their P&L is
         // entirely real and stays in the bars below.
@@ -4954,7 +4958,8 @@ export function TradeConsole({ liveRegime, consensusRegime = null, creditDanger,
           .sort((a, b) => b.value - a.value);
         // Cash equivalents are out of the trading book's P&L: an accumulating fund's (IB01's) price
         // drift is its yield, and USFR's is noise around its distribution — neither is a trade.
-        const bars = held.filter(h => (h.unBase != null || h.reBase) && !isCashEquivalent(h))
+        const noRateRows = held.filter(h => h.noRate);
+        const bars = held.filter(h => (h.unBase != null || h.reBase) && !isCashEquivalent(h) && !h.noRate)
           .map(h => ({ name: h.symbol, unrealised: +(h.unBase ?? 0).toFixed(2), realised: +(h.reBase ?? 0).toFixed(2), total: +h.totalBase.toFixed(2) }))
           .sort((a, b) => b.total - a.total);
         const PAL = [C.blue, P.teal700, P.amber700, P.violet700, P.pink700, P.emerald700, C.orange, P.indigo700, P.cyan700, P.orange900];
@@ -4984,6 +4989,11 @@ export function TradeConsole({ liveRegime, consensusRegime = null, creditDanger,
             {missing > 0 && (
               <div style={{ fontSize: 11.5, color: C.amber, fontWeight: 700, marginBottom: 6 }}>
                 ⚠ {missing} position{missing === 1 ? "" : "s"} not shown — no live price or no {baseCcy} rate yet. Refresh prices.
+              </div>
+            )}
+            {noRateRows.length > 0 && (
+              <div style={{ fontSize: 11.5, color: C.amber, fontWeight: 700, marginBottom: 6 }}>
+                ⚠ P&amp;L on open names leaves out {noRateRows.map(h => `${h.symbol} (${h.currency || "USD"})`).join(", ")}: no {baseCcy} rate yet.
               </div>
             )}
             {showPortfolio && (<>
@@ -5424,9 +5434,11 @@ export function TradeConsole({ liveRegime, consensusRegime = null, creditDanger,
         mode="open" ctx={ctx} reorder={openSort === "manual" && openFilter.length === 0}
         sort={{ value: openSort, set: setOpenSort, options: [["size", "Size"], ["tag", "Tag"], ["manual", "Custom"]] }}
         groupOf={underlyingOf}
-        groupLine={(root, members) => {
+        groupLine={(root) => {
           const g = bookX.book?.byUnderlying?.[root];
-          const ccy = members[0]?.currency || "USD";
+          // byUnderlying is in the BASE currency (lib/bookExposure.js converts every line first):
+          // labelling it with the row's currency printed a dollar figure as HK$ (audit, 27 Dec).
+          const ccy = ctx.baseCcy || "USD";
           return (
             <div style={{ display: "flex", gap: "4px 14px", flexWrap: "wrap", alignItems: "baseline", padding: "3px 8px 2px", fontSize: 12, color: C.mid }}>
               <span style={{ fontSize: 10.5, fontWeight: 800, color: C.lbl, textTransform: "uppercase", letterSpacing: 0.5 }}>{root} combined</span>

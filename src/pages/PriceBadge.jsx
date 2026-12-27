@@ -19,6 +19,9 @@ function ccyPrefix(ticker) {
   if (ticker.endsWith(".TO")) return "C$";
   if (ticker.endsWith(".HK")) return "HK$";
   if (ticker.endsWith(".AE")) return "AED ";
+  // Every other non-US listing: its currency's sign (lib/fxrates.js), never a bare "$".
+  const sfx = { ".L": "£", ".T": "¥", ".SS": "CN¥", ".SZ": "CN¥", ".KS": "₩", ".KQ": "₩", ".PA": "€", ".AS": "€", ".DE": "€" };
+  for (const [k, v] of Object.entries(sfx)) if (ticker.endsWith(k)) return v;
   return "$";
 }
 

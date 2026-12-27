@@ -128,6 +128,7 @@ import { parseOptionEae, eaeSectionPresent } from '../lib/optionExpiry.js';
 import { optionPlans, positionsByContract, costsByContract, planLine, planFix, autoApplies, onlyExpiries, applyPlans, ledgerWindow, sameTradeCards, sameTradeLine, rolledContracts, coveredBy, entrylessCards, entrylessLine } from '../lib/optionLedger.js';
 import { buildBook, migrateRows, compareBooks, BOOK2_NOTES_KEY, BOOK2_SHADOW_KEY, BOOK2_PUBLISH_KEY, NOTES_VERSION } from '../lib/bookEngine.js';
 import { bookRiskPayload } from '../lib/bookRiskFeed.js';
+import { BOOK2_RISK_PX_KEY, fxSymbolsOf, ratesFrom } from '../lib/bookRisk.js';
 import { yahooDailyMap } from '../lib/yahoo.js';
 import { bookContracts, IBKR_POSITIONS_KEY } from '../lib/ibkrPositions.js';
 import { blotterView } from '../lib/bookBlotter.js';
@@ -957,7 +958,18 @@ export default async function handler(req, res) {
       const [shadow, checks, ibkr, plansDoc, jr, desk] = await Promise.all([kvGetJson(BOOK2_SHADOW_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null), kvGetJson(IBKR_POSITIONS_KEY).catch(() => null),
         kvGetJson(PLANS_KEY).catch(() => null), readTradeJournal({ from: new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10) }).catch(() => null), kvGetJson(DESK_RULES_KEY).catch(() => null)]);
       const live = shadow ? book2View(shadow, ibkr, new Date().toISOString())?.recon || null : null;
-      return res.status(200).json({ ...blotterView(shadow, { checks: checksView(checks), recon: live, plans: plansDoc?.plans || null, journal: jr?.ok ? (jr.entries || []) : [], desk }), live: live ? { at: live.at, ok: live.ok, cashEquivalents: live.cashEquivalents || [] } : null });
+      // USD for every row: the Risk view's day of FX closes, a fresh close for a currency it lacks,
+      // a hard peg's parity as the last resort (lib/bookRisk.js ratesFrom).
+      const pxDoc = await kvGetJson(BOOK2_RISK_PX_KEY).catch(() => null);
+      const series = { ...(pxDoc?.series || {}) };
+      for (const sym of fxSymbolsOf((shadow?.rows || []).filter(r => r?.derived?.status === 'open'))) {
+        if (series[sym]?.last > 0) continue;
+        const m = await yahooDailyMap(sym, '5d').catch(() => ({}));
+        const last = Object.keys(m).sort().pop();
+        if (last) series[sym] = { last: m[last], lastDate: last };
+      }
+      const { rates, sources } = ratesFrom(series);
+      return res.status(200).json({ ...blotterView(shadow, { checks: checksView(checks), recon: live, plans: plansDoc?.plans || null, journal: jr?.ok ? (jr.entries || []) : [], desk, rates, rateSources: sources }), live: live ? { at: live.at, ok: live.ok, cashEquivalents: live.cashEquivalents || [] } : null });
     } catch { console.error('book2 view failed'); return res.status(200).json({ ok: false, why: 'the new book could not be read' }); }
   }
   if (String(req.query?.tcpeek ?? '') === '1') {

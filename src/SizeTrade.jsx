@@ -156,6 +156,7 @@ export function SizeTrade({ risk }) {
           </div>
           {res.entered != null && <div style={{ fontSize: 12.5, color: res.enteredMultiple > 1 ? C.amber : C.muted }}>You plan <b>{res.entered}</b>: {res.enteredMultiple != null ? `${res.enteredMultiple}× the rule's size` : "—"}</div>}
           <Explainer rows={[
+            ...(ccy !== "USD" ? [["Currency", `Budgets and per-share figures in the tests are USD; the price is in ${ccy}`]] : []),
             ...(res.tests || []).map(t => [t.name, `${t.size ?? "—"}${t.binds ? " · sets the size" : ""}${t.detail ? ` · ${t.detail}` : ""}`, t.binds ? C.text : undefined]),
             ["Price", `${local(res.price ?? got.px.price, ccy)}${ccy !== "USD" && rate ? ` (= $${((res.price ?? got.px.price) / rate).toFixed(2)} at ${rate} ${ccy} per $, ${rateSrc || "source unknown"})` : ""} · ATR ${local(res.atr ?? got.px.atr, ccy)}${got.px.name ? ` · ${got.px.name}` : ""}`],
             ...(got.kind === "option" ? [["Delta", res.delta != null ? `${(+res.delta).toFixed(2)}${got.greek?.delta == null ? " (modelled from the mark)" : ""}` : "—"]] : []),

@@ -49,6 +49,8 @@ eq('held lots and working levels, console and Desk, highest first', bookFor(ITEM
   eq('ADX: no history, said so; the fiscal-year dividend stands in', [adx.ttm, adx.yieldPct, /annual report/.test(adx.manual), adx.history.length], [0.6, 6, true, 1]);
   const b = basket([r, adx], { received: [{ date: '2027-01-05', amountLocal: 90, amount: 24.51 }], today: '2027-03-30' });
   eq('basket: held yield, income, received this year', [b.heldYieldPct, b.incomePerYear, b.receivedYtdAed, b.receivedCount], [6, 180, 90, 1]);
+  const b2 = basket([r, adx], { received: [{ date: '2027-01-05', amountLocal: 90, amount: 24.51, currency: 'AED' }, { date: '2027-01-06', amountLocal: 10, amount: 10, currency: 'USD' }], today: '2027-03-30' });
+  eq('a dividend paid in dollars is turned into dirhams at the peg, not added as if it were', b2.receivedYtdAed, 126.73);
 }
 
 // ── ANNOUNCEMENTS ──

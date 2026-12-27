@@ -98,7 +98,7 @@ export function PerformancePanel() {
         </Card>
       )}
       <Card>
-        <SLabel>By month · benchmark: SPY total return{sl.length ? " · P&L by sleeve in base currency ( · = month still open)" : ""}</SLabel>
+        <SLabel>By month · benchmark: SPY total return{sl.length ? " · P&L by sleeve in USD, IBKR's base currency ( · = month still open)" : ""}</SLabel>
         <div style={{ overflowX: "auto" }}>
           <table style={{ borderCollapse: "collapse", width: "100%" }}>
             <thead><tr><th style={{ ...th, textAlign: "left" }}>Month</th><th style={th}>Book</th><th style={th}>SPY</th><th style={th}>vs SPY</th><th style={th}>Flows</th><th style={th}>End NAV</th>

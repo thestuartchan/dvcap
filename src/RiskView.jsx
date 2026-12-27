@@ -148,10 +148,10 @@ export function RiskView({ mstate = null, allocations = null, onGo = () => {} })
         {d.hedges.length ? (
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-              <thead><tr><th style={{ ...TH, textAlign: "left" }}>Hedge</th><th style={TH}>Worth now</th><th style={TH}>QQQ −10%</th><th style={TH}>Most at expiry</th><th style={TH}>Beta</th></tr></thead>
+              <thead><tr><th style={{ ...TH, textAlign: "left" }}>Hedge</th><th style={TH}>Worth now, USD</th><th style={TH}>QQQ −10%</th><th style={TH}>Most at expiry</th><th style={TH}>Beta</th></tr></thead>
               <tbody>{d.hedges.map(h => (
                 <tr key={h.id} style={{ borderTop: "1px solid " + C.bdr }}>
-                  <td style={{ ...TD, textAlign: "left", whiteSpace: "normal" }}><b>{h.label}</b>{h.currency !== "USD" && <span style={{ color: C.muted }}> · {h.currency}</span>}{h.excluded && <div style={{ fontSize: 11, color: C.amber }}>{h.excluded}</div>}</td>
+                  <td style={{ ...TD, textAlign: "left", whiteSpace: "normal" }}><b>{h.label}</b>{h.currency !== "USD" && <span style={{ color: C.muted }}> · {h.currency} → USD</span>}{h.excluded && <div style={{ fontSize: 11, color: C.amber }}>{h.excluded}</div>}</td>
                   <td style={TD}>{usd(h.value)}</td>
                   <td style={{ ...TD, color: upDown(h.at10) }}>{usd(h.at10, true)}</td>
                   <td style={TD}>{h.maxValue != null ? usd(h.maxValue) : "open-ended"}</td>
@@ -167,10 +167,10 @@ export function RiskView({ mstate = null, allocations = null, onGo = () => {} })
         <SLabel style={{ marginBottom: 6 }}>Exposure by name · net {usd(d.exposure.net, true)} ({pct(d.exposure.netPct, true)} of NLV)</SLabel>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-            <thead><tr><th style={{ ...TH, textAlign: "left" }}>Name</th><th style={TH}>Delta $</th><th style={TH}>% NLV</th><th style={TH}>Beta</th><th style={TH}>QQQ terms</th></tr></thead>
+            <thead><tr><th style={{ ...TH, textAlign: "left" }}>Name</th><th style={TH}>Delta, USD</th><th style={TH}>% NLV</th><th style={TH}>Beta</th><th style={TH}>QQQ terms, USD</th></tr></thead>
             <tbody>{names.map(n => (
               <tr key={n.root} style={{ borderTop: "1px solid " + C.bdr }}>
-                <td style={{ ...TD, textAlign: "left" }}><b>{n.root}</b>{n.currency !== "USD" && <span style={{ color: C.muted }}> · {n.currency}</span>} <span style={{ color: C.muted, fontSize: 11 }}>{n.books.map(b => BOOK_LABEL[b] || b).join(", ")}</span>{n.unpriced ? <span style={{ color: C.amber, fontSize: 11 }}> · {n.unpriced} unpriced</span> : null}</td>
+                <td style={{ ...TD, textAlign: "left" }}><b>{n.root}</b>{n.currency !== "USD" && <span style={{ color: C.muted }}> · {n.currency} → USD</span>} <span style={{ color: C.muted, fontSize: 11 }}>{n.books.map(b => BOOK_LABEL[b] || b).join(", ")}</span>{n.unpriced ? <span style={{ color: C.amber, fontSize: 11 }}> · {n.unpriced} unpriced</span> : null}</td>
                 <td style={{ ...TD, color: upDown(n.deltaNotional) }}>{usd(n.deltaNotional, true)}</td>
                 <td style={TD}>{pct(n.pct, true)}</td>
                 <td style={TD}>{n.beta ?? "—"}</td>
