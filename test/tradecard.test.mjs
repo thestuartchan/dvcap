@@ -523,13 +523,14 @@ eq('sorted by exit date', order[0].includes('CLOSED_LAST'), true);
     derived: { status: 'open', avgCost: 4.02, side: 'long', firstDate: '2026-09-22', scaleOuts: [] },
     pnl: { unrealizedPct: mark == null ? null : +((mark - 4.02) / 4.02 * 100).toFixed(2) }, ...extra });
 
-  eq('sections in the console\'s order, empty ones dropped', sectionsOf([share('A', 1, 'hedge'), share('B', 2, 'position'), share('C', 3, null)].map(r => publicView(r, { today }))).map(s => s.key), ['position', 'hedge', 'untagged']);
-  eq('Intraday is not a section', CARD_SECTIONS.map(([k]) => k), ['position', 'swing', 'hedge', 'untagged']);
+  eq('sections by book in the books\' order, empty ones dropped', sectionsOf([share('A', 1, 'hedge'), share('B', 2, 'position'), share('C', 3, null)].map(r => publicView(r, { today }))).map(s => s.key), ['core', 'hedge', 'untagged']);
+  eq('the five books, cash left off the card, and Unlabelled', CARD_SECTIONS.map(([k]) => k), ['core', 'tactical', 'hedge', 'income', 'untagged']);
+  eq('a book set on the row wins over its tag', publicView({ ...share('D', 1, 'position'), book: 'tactical' }, { today }).group, 'tactical');
   eq('an unknown group falls to Untagged', sectionsOf([{ ...publicView(share('Z', 1, null), { today }), group: 'intraday' }]).map(s => s.key), ['untagged']);
 
   const card = buildCard([share('AMZN', 9, 'position'), share('MCD', -2, 'position'), share('RKLB', 16, 'swing'), share('BRNT', 3, 'hedge'), spread('SPY', 'hedge', 5.1)]);
   const body = card.embeds[0].description;
-  ok('a heading per section, in bold underlined capitals, with its count', /__\*\*POSITIONS\*\*__ · 2/.test(body) && /__\*\*HEDGES\*\*__ · 2/.test(body));
+  ok('a heading per section, in bold underlined capitals, with its count', /__\*\*CORE\*\*__ · 2/.test(body) && /__\*\*TACTICAL\*\*__ · 1/.test(body) && /__\*\*HEDGES\*\*__ · 2/.test(body));
   ok('best to worst inside a section', body.indexOf('**AMZN**') < body.indexOf('**MCD**'));
   ok('options sit in their own sub-block, after the shares, under a bold label with its count', /\*\*BRNT\*\*[^\n]*\n\*\*Options\*\* · 1\n[^\n]*\*\*SPY\*\* Nov20 720\/750 P/.test(body));
   ok('no italic sub-labels left', !/^_[A-Za-z]+_$/m.test(body));
