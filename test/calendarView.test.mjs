@@ -1,6 +1,7 @@
 // test/calendarView.test.mjs — Markets › Calendar (lib/calendarView.js).
 import { calendarMonths, daysUntil, tzCity, LAST_ENTERED } from '../lib/calendarView.js';
 import { eventsBetween } from '../lib/calendar.js';
+import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
 const eq = (n, g, w) => { const a = JSON.stringify(g), b = JSON.stringify(w);
@@ -38,7 +39,10 @@ const withFeed = calendarMonths({ today, extra });
 eq('a feed row inside the window is added once; one outside is not', withFeed.count - all.count, 1);
 
 // Where the hand-kept list ends.
-eq('the last entered date is read from the file', LAST_ENTERED, '2026-12-30');
+// Compared with the file itself, not a literal: the weekly refresh extends the list, and a pinned
+// date failed the build every time it did.
+const fileLast = JSON.parse(readFileSync(new URL('../data/calendar.json', import.meta.url))).map(e => e.date).sort().at(-1);
+eq('the last entered date is read from the file', LAST_ENTERED, fileLast);
 eq('a window past it says so', [all.beyondEntered, calendarMonths({ today: '2026-08-20' }).beyondEntered], [true, false]);
 eq('time zone to city', [tzCity('Asia/Shanghai'), tzCity('America/New_York'), tzCity(null)], ['Shanghai', 'New York', null]);
 eq('a bad date gives an empty calendar, not a crash', calendarMonths({ today: 'soon' }).months, []);
