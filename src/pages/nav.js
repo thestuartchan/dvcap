@@ -34,7 +34,7 @@ export const PAGES = Object.freeze([
     { id: "insurance", label: "🛡️ Hedges" },
     { id: "income",    label: "💰 Income" },
     { id: "uae",       label: "🏙️ UAE income" },
-    { id: "performance", label: "📊 Performance" },
+    { id: "results",   label: "📊 Results" },
   ] },
   { id: "research", label: "Research",    title: "Smart Money (13F) and the paper trials", tabs: [
     { id: "street",    label: "🏦 Smart Money" },

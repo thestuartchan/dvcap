@@ -168,7 +168,7 @@ import { etfFlowsRoute } from '../lib/etfFlows.js';
 import { uwHistoryRoute } from '../lib/uwHistory.js';
 import { headlinesRoute } from '../lib/weekendHeadlines.js';
 import { journalOrdersFromFlex } from '../lib/dayTradeJournal.js';
-import { buildFromStatement, keepTodayOrders, readTradeJournal } from '../lib/journalBook.js';
+import { buildFromStatement, keepTodayOrders, readTradeJournal, putNote } from '../lib/journalBook.js';
 import { readJournal } from '../lib/journalStore.js';
 import { kvSetNxEx } from '../lib/kv.js';
 import HOLIDAYS from '../data/holidays.json' with { type: 'json' };
@@ -939,6 +939,27 @@ export default async function handler(req, res) {
       if (!(await kvSetJson(DESK_RULES_KEY, r.mirror))) return res.status(200).json({ ok: false, why: 'the rule could not be saved' });
       return res.status(200).json({ ok: true, ...(r.rule ? { rule: r.rule } : {}), ...(r.removed ? { removed: r.removed } : {}), note: 'checked at the next 16:20 New York close' });
     } catch { console.error('book2 rule failed'); return res.status(200).json({ ok: false, why: 'the rule could not be saved' }); }
+  }
+  // ?book2=journal (GET from, to, kind, scope) — Results (Book redesign B5): every closed trade with its
+  // plan, R and Stu's notes, and the summary stats (lib/journalBook.js readTradeJournal, the same read
+  // as the Book connector's get_journal). ?book2=note (POST {id, lesson, tags, copy, from, notCopy}) —
+  // Stu's fields on one entry (putNote). Private, never cached.
+  if (String(req.query?.book2 ?? '') === 'journal') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
+      const kind = /^(day|swing|hold|hedge|family)$/.test(String(req.query?.kind || '')) ? String(req.query.kind) : null;
+      const scope = /^(own|copy)$/.test(String(req.query?.scope || '')) ? String(req.query.scope) : 'all';
+      return res.status(200).json(await readTradeJournal({ from: day(req.query?.from), to: day(req.query?.to), kind, scope }));
+    } catch { console.error('book2 journal failed'); return res.status(200).json({ ok: false, why: 'the journal could not be read' }); }
+  }
+  if (String(req.query?.book2 ?? '') === 'note') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (req.method !== 'POST') return res.status(405).json({ ok: false, why: 'POST a note' });
+    try {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+      return res.status(200).json(await putNote(body));
+    } catch { console.error('book2 note failed'); return res.status(200).json({ ok: false, why: 'the note could not be saved' }); }
   }
   // ?book2=risk — the Book's Risk view (lib/bookRisk.js, lib/bookRiskFeed.js): allocation against
   // the regime's targets, exposure, and what the hedges pay in a drop. Private, never cached by the

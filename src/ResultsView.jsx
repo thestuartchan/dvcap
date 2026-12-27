@@ -1,0 +1,192 @@
+// src/ResultsView.jsx — the Book's Results view (Book redesign B5, 27 Dec 2026): how am I doing.
+// The book against SPY on top (src/PerformancePanel.jsx, P&L by book), then every closed trade from
+// dvcap's journal, the master record: day trades, swings, holds, hedges, with plan, R and Stu's
+// lesson, tags and copy ticks, editable here (/api/flex-sync?book2=journal, ?book2=note). Money is
+// USD (pnlUsd); a trade's own currency is shown beside it when it is not USD. Private.
+import { useEffect, useState } from "react";
+import { C, alpha } from "./theme.js";
+import { Card, SLabel, Explainer } from "./ui.jsx";
+import { PerformancePanel } from "./PerformancePanel.jsx";
+import { CURRENCIES } from "../lib/fxrates.js";
+
+const LBL = { fontSize: 10.5, fontWeight: 800, color: C.lbl, textTransform: "uppercase", letterSpacing: 0.4 };
+const BTN = { fontSize: 12, fontWeight: 700, padding: "5px 10px", borderRadius: 8, cursor: "pointer", border: "1.5px solid " + C.bdr, background: "transparent", color: C.text };
+const IN = { fontSize: 13, padding: "5px 8px", borderRadius: 7, border: "1.5px solid " + C.bdr, background: C.surf, color: C.text, width: "100%", boxSizing: "border-box", marginTop: 3 };
+const usd = (x) => (x == null ? "—" : `${x < 0 ? "−" : "+"}$${Math.abs(Math.round(x)).toLocaleString("en-US")}`);
+const native = (x, ccy) => { if (x == null) return "—"; const sg = CURRENCIES[ccy]?.sign || ccy; const v = Math.abs(Math.round(x)).toLocaleString("en-US"); return `${x < 0 ? "−" : "+"}${/^[A-Z]{2,}$/.test(sg) ? `${sg} ${v}` : `${sg}${v}`}`; };
+const tone = (x) => (x == null ? C.muted : x >= 0 ? C.green : C.red);
+const KIND_LABEL = { day: "Day", swing: "Swing", hold: "Hold", hedge: "Hedge", family: "Family" };
+const PERIODS = [["30", "30 days"], ["90", "90 days"], ["ytd", "Year to date"], ["365", "12 months"]];
+const nyToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+const fromOf = (p, today) => (p === "ytd" ? `${today.slice(0, 4)}-01-01` : new Date(Date.parse(`${today}T12:00:00Z`) - Number(p) * 864e5).toISOString().slice(0, 10));
+
+async function fetchJournal({ period, kind, scope }) {
+  const to = nyToday(), from = fromOf(period, to);
+  const q = new URLSearchParams({ book2: "journal", from, to, ...(kind ? { kind } : {}), ...(scope !== "all" ? { scope } : {}) });
+  try {
+    const r = await fetch(`/api/flex-sync?${q}`, { credentials: "include" });
+    const j = await r.json().catch(() => null);
+    return j?.ok ? { d: j, err: null } : { d: null, err: j?.why || `the journal did not load (HTTP ${r.status})` };
+  } catch (e) { return { d: null, err: String(e.message || e) }; }
+}
+async function postNote(note) {
+  const r = await fetch("/api/flex-sync?book2=note", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(note) });
+  const j = await r.json().catch(() => null);
+  if (!j?.ok) throw new Error(j?.why || "the note was not saved");
+  return j;
+}
+
+function Tile({ label, value, sub, col }) {
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div style={LBL}>{label}</div>
+      <div style={{ fontSize: 19, fontWeight: 900, color: col || C.text, fontVariantNumeric: "tabular-nums" }}>{value}</div>
+      {sub && <div style={{ fontSize: 11.5, color: C.muted }}>{sub}</div>}
+    </div>
+  );
+}
+
+// Stu's fields on one trade: the lesson, tags, and whether it was a copy (and of whom).
+function NoteEditor({ e, onSaved }) {
+  const [f, setF] = useState({ lesson: e.lesson || "", tags: (e.noteTags || []).join(", "), copy: !!e.copy, from: e.from || "" });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const save = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      await postNote({ id: e.id, lesson: f.lesson.trim() || null, tags: f.tags.split(",").map(t => t.trim()).filter(Boolean), copy: f.copy, ...(f.copy ? { from: f.from.trim() } : {}) });
+      setMsg({ ok: true, text: "Saved" }); onSaved();
+    } catch (err) { setMsg({ ok: false, text: String(err.message || err) }); }
+    setBusy(false);
+  };
+  return (
+    <div style={{ display: "grid", gap: 8, marginTop: 10, paddingTop: 10, borderTop: "1px solid " + C.bdr }}>
+      <label style={LBL}>Lesson<input id="j-lesson" value={f.lesson} maxLength={200} onChange={ev => setF(x => ({ ...x, lesson: ev.target.value }))} placeholder="one line, your own words" style={IN} /></label>
+      <label style={LBL}>Tags<input id="j-tags" value={f.tags} onChange={ev => setF(x => ({ ...x, tags: ev.target.value }))} placeholder="e.g. chased, early-exit" style={IN} /></label>
+      <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
+        <label style={{ ...LBL, display: "flex", gap: 6, alignItems: "center", textTransform: "none", letterSpacing: 0, fontSize: 13, color: C.text }}>
+          <input id="j-copy" type="checkbox" checked={f.copy} onChange={ev => setF(x => ({ ...x, copy: ev.target.checked }))} /> Copy trade
+        </label>
+        {f.copy && <label style={{ ...LBL, flex: "1 1 160px" }}>Copied from<input id="j-from" value={f.from} onChange={ev => setF(x => ({ ...x, from: ev.target.value }))} style={IN} /></label>}
+        <button id="j-save" style={BTN} disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</button>
+        {msg && <span style={{ fontSize: 12, fontWeight: 700, color: msg.ok ? C.green : C.red }}>{msg.text}</span>}
+      </div>
+    </div>
+  );
+}
+
+function JournalPanel() {
+  const [period, setPeriod] = useState("30");
+  const [kind, setKind] = useState(null);
+  const [scope, setScope] = useState("all");
+  const [res, setRes] = useState({ d: null, err: null });
+  const [loading, setLoading] = useState(true);
+  const [pick, setPick] = useState(null);
+  const [n, setN] = useState(0);   // bumps to re-read after a save
+  useEffect(() => {
+    let off = false;
+    fetchJournal({ period, kind, scope }).then(r => { if (!off) { setRes(r); setLoading(false); } });
+    return () => { off = true; };
+  }, [period, kind, scope, n]);
+  const choose = (fn) => (v) => { setLoading(true); fn(v); };
+
+  const d = res.d, s = d?.summary || null;
+  const entries = [...(d?.entries || [])].sort((a, b) => String(b.closedAt || b.closeDate || "").localeCompare(String(a.closedAt || a.closeDate || "")));
+  const sel = entries.find(e => e.id === pick) || null;
+  const pill = (on) => ({ fontSize: 12.5, fontWeight: 700, padding: "6px 11px", borderRadius: 999, cursor: "pointer", border: "1.5px solid " + C.bdr, background: on ? C.text : "transparent", color: on ? C.surf : C.text });
+  const th = { ...LBL, textAlign: "left", padding: "4px 8px", whiteSpace: "nowrap" };
+  const td = { padding: "6px 8px", fontSize: 13, borderTop: "1px solid " + C.bdr, whiteSpace: "nowrap", verticalAlign: "top" };
+  const tdn = { ...td, textAlign: "right", fontVariantNumeric: "tabular-nums" };
+
+  return (
+    <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+        {PERIODS.map(([k, l]) => <button key={k} id={`j-period-${k}`} style={pill(period === k)} onClick={() => choose(setPeriod)(k)}>{l}</button>)}
+        <span style={{ width: 10 }} />
+        <button style={pill(!kind)} onClick={() => choose(setKind)(null)}>All kinds</button>
+        {Object.entries(KIND_LABEL).map(([k, l]) => <button key={k} id={`j-kind-${k}`} style={pill(kind === k)} onClick={() => choose(setKind)(k)}>{l}</button>)}
+        <select value={scope} onChange={e => choose(setScope)(e.target.value)} style={{ ...IN, width: "auto", marginTop: 0, marginLeft: "auto" }}>
+          <option value="all">Own and copy</option><option value="own">Own only</option><option value="copy">Copy only</option>
+        </select>
+      </div>
+
+      {res.err && <Card><div style={{ fontSize: 13, color: C.amber }}>{res.err}</div></Card>}
+      {!d && !res.err && <Card><div style={{ fontSize: 13, color: C.muted }}>Loading the journal…</div></Card>}
+      {d && s && (
+        <Card style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 14, opacity: loading ? 0.6 : 1 }}>
+          <Tile label="Net, USD" value={usd(s.net)} col={tone(s.net)} sub={`${s.n} trade${s.n === 1 ? "" : "s"} · ${d.from} → ${d.to}`} />
+          <Tile label="Win rate" value={s.winRate == null ? "—" : `${Math.round(s.winRate * 100)}%`} sub={`${s.wins} won · ${s.losses} lost`} />
+          <Tile label="Avg win / loss" value={`${usd(s.avgWin)} / ${usd(s.avgLoss)}`} sub={`profit factor ${s.pf ?? "—"}`} />
+          <Tile label="R" value={s.avgR == null ? "—" : `${s.avgR >= 0 ? "+" : "−"}${Math.abs(s.avgR).toFixed(2)}R avg`} col={tone(s.avgR)} sub={s.totalR == null ? "" : `${s.totalR >= 0 ? "+" : "−"}${Math.abs(s.totalR).toFixed(1)}R total`} />
+          <Tile label="Max drawdown" value={usd(s.maxDrawdown)} col={s.maxDrawdown ? C.red : undefined} sub={s.ddFrom ? `${s.ddFrom} → ${s.ddTo || "now"}` : "on closed-trade P&L"} />
+          <Tile label="Own · copy" value={`${usd(s.own?.net)} · ${usd(s.copy?.net)}`} sub={`${s.own?.n ?? 0} own · ${s.copy?.n ?? 0} copy`} />
+        </Card>
+      )}
+      {d && s && Object.keys(s.byKind || {}).length > 1 && (
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 12.5 }}>
+          {Object.entries(s.byKind).map(([k, v]) => (
+            <span key={k} style={{ padding: "4px 10px", borderRadius: 8, border: "1px solid " + C.bdr, background: C.surf }}>
+              <b>{KIND_LABEL[k] || k}</b> <span style={{ color: tone(v.net) }}>{usd(v.net)}</span> <span style={{ color: C.muted }}>· {v.n} · {v.winRate == null ? "—" : `${Math.round(v.winRate * 100)}%`}</span>
+            </span>
+          ))}
+          {s.unconverted > 0 && <span style={{ color: C.amber, alignSelf: "center" }}>{s.unconverted} trade{s.unconverted === 1 ? "" : "s"} with no USD rate, left out of the stats</span>}
+        </div>
+      )}
+
+      {d && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", gap: 12, alignItems: "start", minWidth: 0 }}>
+          <Card style={{ minWidth: 0 }}>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ borderCollapse: "collapse", width: "100%" }}>
+                <thead><tr><th style={th}>Closed</th><th style={th}>Trade</th><th style={{ ...th, textAlign: "right" }}>P&amp;L, USD</th><th style={{ ...th, textAlign: "right" }}>R</th><th style={th}>Lesson</th></tr></thead>
+                <tbody>{entries.map(e => (
+                  <tr key={e.id} onClick={() => setPick(e.id)} style={{ cursor: "pointer", background: sel?.id === e.id ? alpha(C.blue, 0x12) : "transparent", boxShadow: sel?.id === e.id ? `inset 3px 0 ${C.blue}` : "none" }}>
+                    <td style={{ ...td, color: C.mid }}>{String(e.closeDate || e.closedAt || "").slice(5, 10)}</td>
+                    <td style={{ ...td, whiteSpace: "normal" }}><b>{e.contract || e.structure || e.symbol}</b>
+                      <div style={{ fontSize: 11.5, color: C.muted }}>{KIND_LABEL[e.kind] || e.kind}{e.copy ? ` · copy${e.from ? ` of ${e.from}` : ""}` : ""}{e.provisional ? " · today, unconfirmed" : ""}</div></td>
+                    <td style={{ ...tdn, color: tone(e.pnlUsd ?? e.pnl) }}>{e.pnlUsd != null ? usd(e.pnlUsd) : "—"}{e.ccy && e.ccy !== "USD" && <div style={{ fontSize: 11, color: C.muted }}>{native(e.pnl, e.ccy)}</div>}</td>
+                    <td style={{ ...tdn, color: tone(e.r) }}>{e.r == null ? "—" : `${e.r >= 0 ? "+" : "−"}${Math.abs(e.r).toFixed(1)}`}</td>
+                    <td style={{ ...td, whiteSpace: "normal", color: e.lesson ? C.text : C.muted, fontSize: 12.5, maxWidth: 260 }}>{e.lesson || "—"}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+              {!entries.length && <div style={{ fontSize: 13, color: C.muted, padding: 8 }}>No closed trades in this period.</div>}
+            </div>
+          </Card>
+          <Card style={{ position: "sticky", top: 12, minWidth: 0 }}>
+            {!sel ? <div style={{ fontSize: 13, color: C.muted }}>Pick a trade to see its plan and write its lesson.</div> : (
+              <>
+                <div style={{ fontSize: 16, fontWeight: 900 }}>{sel.contract || sel.structure || sel.symbol}</div>
+                <Explainer rows={[
+                  ["Kind", `${KIND_LABEL[sel.kind] || sel.kind}${sel.side ? ` · ${sel.side}` : ""}${sel.qty != null ? ` · ${sel.qty}` : ""}`],
+                  ["Held", `${String(sel.openedAt || "").slice(0, 10) || "—"} → ${String(sel.closedAt || sel.closeDate || "").slice(0, 10)}${sel.holdMin != null && sel.holdMin < 1440 ? ` · ${sel.holdMin} min` : ""}`],
+                  ["In / out", `${sel.avgIn ?? "—"} → ${sel.avgOut ?? "—"}${sel.ccy && sel.ccy !== "USD" ? ` ${sel.ccy}` : ""}`],
+                  ["P&L", `${sel.pnlUsd != null ? usd(sel.pnlUsd) : "no USD rate"}${sel.ccy && sel.ccy !== "USD" ? ` (${native(sel.pnl, sel.ccy)}${sel.fxSource ? `, at ${sel.fxSource}` : ""})` : ""}`, tone(sel.pnlUsd)],
+                  ["R", sel.r == null ? "—" : `${sel.r >= 0 ? "+" : "−"}${Math.abs(sel.r).toFixed(2)}R · risk ${sel.rBasis || "1R"}`],
+                  ["Plan", sel.plan?.thesis || "no staged plan matched"],
+                  ...(sel.plan?.wrongIf ? [["Wrong if", sel.plan.wrongIf]] : []),
+                  ...(sel.planMismatch ? [["Plan vs fills", String(sel.planMismatch)]] : []),
+                  ...((sel.ruleHits || []).length ? [["Rules fired", sel.ruleHits.map(h => h.text || h.id).join(" · ")]] : []),
+                  ...(sel.dayContext?.verdict ? [["Daily Read", sel.dayContext.verdict]] : []),
+                ]} />
+                <NoteEditor key={sel.id} e={sel} onSaved={() => setN(x => x + 1)} />
+              </>
+            )}
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ResultsView() {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
+      <PerformancePanel />
+      <div>
+        <SLabel style={{ marginBottom: 6 }}>Every closed trade · dvcap's journal, the record</SLabel>
+        <JournalPanel />
+      </div>
+    </div>
+  );
+}

@@ -48,9 +48,9 @@ const RatiosPanel   = named(() => import("./RatiosPanel.jsx"), "RatiosPanel");
 const CalendarPanel = named(() => import("./CalendarPanel.jsx"), "CalendarPanel");
 const TickerPanel   = named(() => import("./TickerPanel.jsx"), "TickerPanel");
 const MlsPanel      = named(() => import("./MlsPanel.jsx"), "MlsPanel");
-const PerformancePanel = named(() => import("./PerformancePanel.jsx"), "PerformancePanel");
 const BookBlotter   = named(() => import("./BookBlotter.jsx"), "BookBlotter");
 const RiskView      = named(() => import("./RiskView.jsx"), "RiskView");
+const ResultsView   = named(() => import("./ResultsView.jsx"), "ResultsView");
 const TodayPanel    = named(() => import("./TodayPanel.jsx"), "TodayPanel");
 const UaeIncomePanel = named(() => import("./UaeIncomePanel.jsx"), "UaeIncomePanel");
 const NoiseBandPanel = named(() => import("./NoiseBandPanel.jsx"), "NoiseBandPanel");
@@ -1469,8 +1469,9 @@ export default function App() {
         {/* ── RULES & ALERTS (src/pages/AlertsPage.jsx, lib/alerts.js) ── */}
         {tab === "alerts" && <AlertsPage />}
 
-        {/* ── THE BOOK VS SPY (src/PerformancePanel.jsx, lib/performance.js) ── */}
-        {tab === "performance" && <PerformancePanel />}
+
+        {/* ── RESULTS (src/ResultsView.jsx): the book vs SPY by book, and every closed trade — Book redesign B5 ── */}
+        {(tab === "results" || tab === "performance") && <ResultsView />}
         {/* ── THE NEW BOOK (src/BookBlotter.jsx, lib/bookBlotter.js): revamp Phase 2 ── */}
         {tab === "blotter" && <BookBlotter />}
         {/* ── RISK (src/RiskView.jsx, lib/bookRisk.js): Book redesign B4 ── */}
