@@ -38,6 +38,7 @@ import { parseTrades as parseFlexTrades } from '../lib/flexTrades.js';
 import { editBook2 } from '../lib/bookEdits.js';
 import { bookRpc, bookView, bookTokenMatches, bookRateBucket, ipHashOf, bookSecretReport, bookRequestShape, BOOK_RATE_PER_MIN, BOOK_LOG_KEY } from '../lib/bookMcp.js';
 import { signalBoardPayload } from '../lib/signalBoardFeed.js';
+import { mergeDeskPush, deskRulesView } from '../lib/deskRuleEdits.js';
 import { DESK_RULES_KEY, DESK_CHECKS_KEY, runChecks, newHits, deskAlertCard, checksView, periodEnds, isRatioSymbol, quoteRatio, closedTodayIds } from '../lib/deskRules.js';
 import { UW_NAMES_KEY, usTickerOf, flowLineShort } from '../lib/uw.js';
 import { TC_TODAY_KEY } from '../lib/sameDayFills.js';
@@ -681,10 +682,10 @@ export async function serveBookMcp(req, res, { env = process.env, snap = snapsho
 // What get_positions carries beside the book: today's not-yet-booked fills and the Desk rule states.
 async function readBookExtras() {
   if (!kvConfigured()) return {};
-  const [sameDay, checks, performance, news, ibkr, plansDoc, book2] = await Promise.all([kvGetJson(TC_TODAY_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null),
+  const [sameDay, checks, performance, news, ibkr, plansDoc, book2, mirror] = await Promise.all([kvGetJson(TC_TODAY_KEY).catch(() => null), kvGetJson(DESK_CHECKS_KEY).catch(() => null),
     performanceSummary().catch(() => null), holdingsNews().catch(() => null), kvGetJson(IBKR_POSITIONS_KEY).catch(() => null), kvGetJson(PLANS_KEY).catch(() => null),
-    kvGetJson(BOOK2_SHADOW_KEY).catch(() => null)]);
-  return { sameDay, checks: checksView(checks), performance, holdingsNews: news, ibkr, plans: plansDoc?.plans || null, book2 };
+    kvGetJson(BOOK2_SHADOW_KEY).catch(() => null), kvGetJson(DESK_RULES_KEY).catch(() => null)]);
+  return { sameDay, checks: checksView(checks), performance, holdingsNews: news, ibkr, plans: plansDoc?.plans || null, book2, deskRules: deskRulesView(mirror) };
 }
 // IBKR's live positions from the routine (lib/ibkrPositions.js). The one before is kept beside it:
 // what moved between the two is what IBKR filled in between. An older snapshot never replaces a newer.
@@ -702,8 +703,11 @@ async function storeIbkrPositions(snapshot) {
   if (m.matched.length || m.exceptions.length) await kvSetJson(PLANS_KEY, { ...doc, plans: m.plans, at: new Date().toISOString() });
   return { ok: true, extra: { plans: { matched: m.matched, exceptions: m.exceptions, ideaUpdates: m.ideaUpdates } } };
 }
-async function storeDeskRules(mirror) {
+async function storeDeskRules(mirror0) {
   if (!kvConfigured()) return { ok: false };
+  // Since Book redesign B3 dvcap is the rules' home: a Desk push merges and never undoes an edit
+  // made in dvcap's drawer (lib/deskRuleEdits.js mergeDeskPush).
+  const mirror = mergeDeskPush(await kvGetJson(DESK_RULES_KEY).catch(() => null), mirror0);
   const ok = !!(await kvSetJson(DESK_RULES_KEY, mirror));
   // The journal keeps each card's last rules past its close (lib/journalBook.js).
   if (ok) await rememberDeskPlans(mirror).catch(() => null);

@@ -23,6 +23,51 @@ async function postEdit(edit) {
   return j;
 }
 
+async function postRule(edit) {
+  const r = await fetch("/api/flex-sync?book2=rule", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(edit) });
+  const j = await r.json().catch(() => null);
+  if (!j?.ok) throw new Error(j?.why || "the rule was not saved");
+  return j;
+}
+
+// A Desk rule, written here (Book redesign B3: dvcap is the rules' home; the Position Desk page reads
+// them back). The words are the rule; level, symbol and condition are what dvcap checks at the close.
+const KINDS = [["tp", "Take profit"], ["stop", "Stop"], ["exit", "Exit"], ["add", "Add"], ["review", "Review"]];
+const CONDS = [["", "On the position's value"], ["close_below", "Daily close below"], ["close_above", "Daily close above"], ["weekly_close_below", "Weekly close below"], ["weekly_close_above", "Weekly close above"],
+  ["cross_down", "Trades below"], ["cross_up", "Trades above"], ["monthly_close_above", "Monthly close above"], ["date", "On a date"]];
+function RuleForm({ row, rule, onSave, busy, onDone }) {
+  const dateOf = /^date (\d{4}-\d{2}-\d{2})$/.exec(rule?.cond || "");
+  const [f, setF] = useState({ kind: rule?.kind || "tp", text: rule?.text || "", level: rule?.level ?? "", symbol: rule?.symbol || "", cond: dateOf ? "date" : (rule?.cond || ""), date: dateOf?.[1] || "", cadence: rule?.cadence || "daily" });
+  const set = (k) => (e) => setF(x => ({ ...x, [k]: e.target.value }));
+  const input = { width: "100%", boxSizing: "border-box", fontSize: 13, padding: "5px 8px", borderRadius: 7, border: "1.5px solid " + C.bdr, background: C.surf, color: C.text, marginTop: 3, textTransform: "none", fontWeight: 400, letterSpacing: 0 };
+  const save = async () => {
+    const cond = f.cond === "date" ? (f.date ? `date ${f.date}` : "") : f.cond;
+    const ok = await onSave({ op: "set", dvcapId: row.id, name: row.label, side: row.side, group: row.book || null,
+      rule: { ...(rule?.id ? { id: rule.id } : {}), kind: f.kind, text: f.text.trim(), level: f.level === "" ? null : Number(f.level), symbol: f.symbol.trim() || null, cond: cond || null, cadence: f.cadence } });
+    if (ok) onDone();
+  };
+  return (
+    <div style={{ display: "grid", gap: 6, marginTop: 6, padding: 8, border: "1px dashed " + C.bdr, borderRadius: 8 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 8 }}>
+        <label style={LBL}>Kind<select id="rule-kind" value={f.kind} onChange={set("kind")} style={input}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        <label style={LBL}>Rule<input id="rule-text" value={f.text} onChange={set("text")} placeholder="e.g. Take profit at spread 9.00" style={input} /></label>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8 }}>
+        <label style={LBL}>When<select id="rule-cond" value={f.cond} onChange={set("cond")} style={input}>{CONDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        {f.cond === "date"
+          ? <label style={LBL}>Date<input id="rule-date" type="date" value={f.date} onChange={set("date")} style={input} /></label>
+          : <label style={LBL}>Level<input id="rule-level" inputMode="decimal" value={f.level} onChange={set("level")} style={input} /></label>}
+        {f.cond !== "date" && f.cond !== "" && <label style={LBL}>Symbol<input id="rule-symbol" value={f.symbol} onChange={set("symbol")} placeholder="NASDAQ:XYZ or A/B" style={input} /></label>}
+      </div>
+      <div style={{ display: "flex", gap: 6 }}>
+        <button id="rule-save" disabled={busy || !f.text.trim()} style={{ ...BTN, background: C.text, color: C.surf, borderColor: C.text }} onClick={save}>{rule ? "Save rule" : "Add rule"}</button>
+        <button id="rule-cancel" disabled={busy} style={BTN} onClick={onDone}>Cancel</button>
+      </div>
+      <div style={{ fontSize: 11.5, color: C.muted }}>Checked at the next 16:20 New York close. Blank symbol: judged on the position's own value.</div>
+    </div>
+  );
+}
+
 function Inbox({ items, onPick, onEdit, busy }) {
   return (
     <Card>
@@ -122,9 +167,10 @@ function PairBox({ row, rows, pairs, onEdit, busy }) {
   );
 }
 
-function Drawer({ row, allRows, pairs, books, onEdit, busy }) {
+function Drawer({ row, allRows, pairs, books, onEdit, onRule, busy }) {
   // Keyed by row id where it is used, so picking another position closes the editor.
   const [editing, setEditing] = useState(false);
+  const [ruleEdit, setRuleEdit] = useState(null);
   if (!row) return null;
   const ed = row.edits || {};
   const bookName = (books || []).find(b => b.id === row.book)?.label;
@@ -150,10 +196,15 @@ function Drawer({ row, allRows, pairs, books, onEdit, busy }) {
         </div>
       )}
       <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8 }}>
-        <div style={LBL}>Rules · {row.rules.total}</div>
-        {!row.rules.total && <div style={{ fontSize: 13, color: C.muted }}>None on the Position Desk.</div>}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={LBL}>Rules · {row.rules.total}</div>
+          {ruleEdit == null && <button id="rule-add" disabled={busy} style={BTN} onClick={() => setRuleEdit("new")}>Add rule</button>}
+        </div>
+        {ruleEdit === "new" && <RuleForm row={row} rule={null} onSave={onRule} busy={busy} onDone={() => setRuleEdit(null)} />}
+        {!row.rules.total && ruleEdit == null && <div style={{ fontSize: 13, color: C.muted }}>No rules yet.</div>}
         {row.rules.list.map(r => {
           const tone = r.state === "hit" ? C.red : r.state === "due" || r.state === "near" ? C.amber : r.state === "ok" ? C.green : C.muted;
+          if (ruleEdit === r.id) return <RuleForm key={r.id} row={row} rule={r} onSave={onRule} busy={busy} onDone={() => setRuleEdit(null)} />;
           return (
             <div key={r.id} style={{ display: "grid", gridTemplateColumns: "4.5em minmax(0,1fr)", columnGap: 8, fontSize: 13, marginTop: 4 }}>
               <div style={{ ...LBL, color: tone, paddingTop: 2 }}>{r.state || "not checked"}</div>
@@ -161,11 +212,15 @@ function Drawer({ row, allRows, pairs, books, onEdit, busy }) {
                 <span style={{ color: r.source === "draft" ? C.muted : C.text }}>{r.kind ? <b style={{ textTransform: "uppercase", fontSize: 11, color: C.lbl, marginRight: 6 }}>{r.kind}</b> : null}{r.text || r.id}</span>
                 {r.source === "draft" && <span style={{ fontSize: 11, color: C.muted }}> · draft</span>}
                 {r.note && <div style={{ fontSize: 12, color: tone === C.muted ? C.muted : C.mid }}>{r.note}</div>}
+                {r.text && ruleEdit == null && <div style={{ marginTop: 2 }}>
+                  <button id={`rule-edit-${r.id}`} disabled={busy} style={{ ...BTN, padding: "1px 7px", fontSize: 11.5 }} onClick={() => setRuleEdit(r.id)}>Edit</button>
+                  <button id={`rule-del-${r.id}`} disabled={busy} style={{ ...BTN, padding: "1px 7px", fontSize: 11.5, marginLeft: 4 }} onClick={() => onRule({ op: "delete", dvcapId: row.id, ruleId: r.id })}>Delete</button>
+                </div>}
               </div>
             </div>
           );
         })}
-        {row.rules.total > 0 && <div style={{ fontSize: 11.5, color: C.muted, marginTop: 6 }}>Written on the Position Desk · judged by dvcap at 16:20 New York</div>}
+        {row.rules.total > 0 && <div style={{ fontSize: 11.5, color: C.muted, marginTop: 6 }}>Kept in dvcap and judged at 16:20 New York · the Position Desk page shows the same rules</div>}
       </div>
       <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, fontSize: 13, color: C.mid }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -250,6 +305,18 @@ export function BookBlotter() {
     .then(j => (j && "ok" in j ? setD(j) : setErr(j?.why || j?.error || "no answer")))
     .catch(e => setErr(String(e.message || e)));
   useEffect(() => { load(); }, []);
+  const onRule = async (edit) => {
+    setBusy(true); setNote(null);
+    let ok = false;
+    try {
+      await postRule(edit);
+      setNote({ ok: true, text: edit.op === "delete" ? "Rule deleted" : "Rule saved: checked at the next 16:20 New York close" });
+      await load();
+      ok = true;
+    } catch (e) { setNote({ ok: false, text: String(e.message || e) }); }
+    setBusy(false);
+    return ok;
+  };
   const onEdit = async (edit) => {
     setBusy(true); setNote(null);
     let ok = false;
@@ -350,7 +417,7 @@ export function BookBlotter() {
           <div style={{ fontSize: 11.5, color: C.muted, marginTop: 8 }}>From IBKR's statement of {d.asOf} · marks at IBKR's close · {d.bookLive ? "this is the book of record" : "the Console is the book of record until the switch-over"}{d.live?.cashEquivalents?.length ? ` · ${d.live.cashEquivalents.join(", ")} in cash` : ""}</div>
         </Card>
         <div id="position-drawer" style={{ position: "sticky", top: 12, minWidth: 0 }}>
-          <Drawer key={row?.id || "none"} row={row} allRows={all} pairs={d.pairs} books={d.books} onEdit={onEdit} busy={busy} />
+          <Drawer key={row?.id || "none"} row={row} allRows={all} pairs={d.pairs} books={d.books} onEdit={onEdit} onRule={onRule} busy={busy} />
         </div>
       </div>
     </div>
