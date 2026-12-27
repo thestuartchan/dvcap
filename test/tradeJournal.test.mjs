@@ -292,5 +292,18 @@ const plan = { id: 'pl1', state: 'closed', qty: 10, filled: 10, stagedAt: '2026-
   eq('no journal wired: a clear error', r3.result.content[0].text, 'journal unavailable');
 }
 
+// ── a currency with no fixed rate converts at IBKR's own rate (currency audit, 27 Dec 2026) ──
+{
+  const fut = (o) => ({ assetCategory: 'FUT', root: 'ZZN', symbol: 'ZZNH7', currency: 'JPY', multiplier: 10, conid: '9101', commission: 0, transactionType: 'ExchTrade', ...o });
+  const fills = [
+    fut({ tradeId: 'J1:9101', orderId: 'J1', side: 'sell', qty: 1, price: 50000, rawPrice: 50000, date: '2026-12-08', time: '20261208;093500', openClose: 'O', fxRateToBase: 0.0066 }),
+    fut({ tradeId: 'J2:9101', orderId: 'J2', side: 'buy', qty: 1, price: 49000, rawPrice: 49000, date: '2026-12-08', time: '20261208;103000', openClose: 'C', fxRateToBase: 0.0065 }),
+  ];
+  const [r] = roundTripsFromFlex(fills, []);
+  eq('a yen trade: ¥10,000 at IBKR\'s closing-fill rate is $65, and says so', [r.pnl, r.ccy, r.pnlUsd, r.fxSource], [10000, 'JPY', 65, 'IBKR fxRateToBase']);
+  const s = stats([{ pnlUsd: 100, closeDate: '2026-12-08' }, { pnlUsd: null, pnl: 5, closeDate: '2026-12-08' }]);
+  eq('a trade with no USD figure is left out of the stats, not counted as $0', [s.n, s.winRate, s.net], [1, 1, 100]);
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);

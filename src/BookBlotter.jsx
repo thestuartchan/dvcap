@@ -6,14 +6,20 @@
 import { useEffect, useState } from "react";
 import { C, alpha } from "./theme.js";
 import { Card, SLabel } from "./ui.jsx";
+import { CURRENCIES } from "../lib/fxrates.js";
 
 const LBL = { fontSize: 10.5, fontWeight: 800, color: C.lbl, textTransform: "uppercase", letterSpacing: 0.4 };
 const num = (x, d = 2) => (x == null || !Number.isFinite(x) ? "—" : x.toLocaleString("en-US", { maximumFractionDigits: d }));
-const money = (x) => (x == null ? "—" : `${x < 0 ? "−" : "+"}${Math.abs(Math.round(x)).toLocaleString("en-US")}`);
 const pct = (x) => (x == null ? "—" : `${x < 0 ? "−" : "+"}${Math.abs(x).toFixed(1)}%`);
 const toneColor = (t) => (t === "alert" ? C.red : t === "warn" ? C.amber : C.mid);
 const GROUP_BY = [["group", "Book"], ["type", "Type"], ["pair", "Pair"], ["symbol", "Underlying"], ["expiry", "Expiry"]];
-const sumLine = (o) => Object.entries(o || {}).map(([c, v]) => `${money(v)} ${c}`).join(" · ") || "—";
+// EVERY FIGURE SAYS ITS CURRENCY (currency audit, 27 Dec 2026): $ for USD, HK$, AED, ¥ for the rest,
+// so a column mixing listings never reads a Hong Kong number as dollars.
+const signOf = (ccy) => CURRENCIES[String(ccy || "USD").toUpperCase()]?.sign || String(ccy || "USD").toUpperCase();
+const withSign = (sg, v) => (/^[A-Z]{2,}$/.test(sg) ? `${sg} ${v}` : `${sg}${v}`);
+const cm = (x, ccy = "USD") => (x == null ? "—" : `${x < 0 ? "−" : "+"}${withSign(signOf(ccy), Math.abs(Math.round(x)).toLocaleString("en-US"))}`);
+const cp = (x, ccy = "USD", d = 4) => (x == null || !Number.isFinite(x) ? "—" : withSign(signOf(ccy), x.toLocaleString("en-US", { maximumFractionDigits: d })));
+const sumLine = (o) => Object.entries(o || {}).map(([c, v]) => cm(v, c)).join(" · ") || "—";
 
 const BTN = { fontSize: 12, fontWeight: 700, padding: "4px 10px", borderRadius: 8, cursor: "pointer", border: "1.5px solid " + C.bdr, background: "transparent", color: C.text };
 async function postEdit(edit) {
@@ -132,7 +138,7 @@ function PairBox({ row, rows, pairs, onEdit, busy }) {
         <div style={LBL}>Pair · {p.name}</div>
         <button id="pair-unpair" disabled={busy} style={BTN} onClick={() => window.confirm(`Unlink ${p.name}? Both rows stay as they are.`) && onEdit({ op: "unpair", id: p.id })}>Unpair</button>
       </div>
-      {p.members.map(m => <div key={m.id} style={{ color: m.id === row.id ? C.text : C.mid }}>{m.label}{m.side === "short" ? " · short" : ""} {num(m.qty, 4)} · {money(m.pnl)} {m.currency}</div>)}
+      {p.members.map(m => <div key={m.id} style={{ color: m.id === row.id ? C.text : C.mid }}>{m.label}{m.side === "short" ? " · short" : ""} {num(m.qty, 4)} · {cm(m.pnl, m.currency)}</div>)}
       <div style={{ display: "grid", gridTemplateColumns: "6.5em minmax(0,1fr)", columnGap: 10, rowGap: 3, marginTop: 4 }}>
         <div style={LBL}>P&amp;L</div><div style={{ color: C.text, fontWeight: 700 }}>{sumLine(p.pnl)}</div>
         <div style={LBL}>Net value</div><div style={{ color: C.text }}>{sumLine(p.value)}</div>
@@ -176,9 +182,9 @@ function Drawer({ row, allRows, pairs, books, onEdit, onRule, busy }) {
   const bookName = (books || []).find(b => b.id === row.book)?.label;
   const rows = [
     ["Side", `${row.side} ${num(row.qty, 4)}`],
-    ["Entry", `${num(row.avg, 4)} ${row.currency} · IBKR average cost`],
-    ["Mark", `${num(row.mark, 4)} · IBKR close ${row.markAsOf || ""}`],
-    ["P&L", `${money(row.pnl)} ${row.currency} (${pct(row.pnlPct)})`],
+    ["Entry", `${cp(row.avg, row.currency)} · IBKR average cost`],
+    ["Mark", `${cp(row.mark, row.currency)} · IBKR close ${row.markAsOf || ""}`],
+    ["P&L", `${cm(row.pnl, row.currency)} (${pct(row.pnlPct)})${row.currency !== "USD" ? (row.pnlUsd != null ? ` ≈ ${cm(row.pnlUsd)}` : " · no rate to USD") : ""}`],
     ["Opened", row.opened || "—"],
     ["Hard date", row.hardDate || "—"],
     ["Source", row.origin === "auto" ? "grouped from one IBKR order" : row.origin === "new" ? "new at IBKR" : "carried from the old book"],
@@ -252,7 +258,7 @@ function Drawer({ row, allRows, pairs, books, onEdit, onRule, busy }) {
       <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, fontSize: 13 }}>
         <div style={LBL}>Journal · last 90 days</div>
         {!row.journal?.length ? <div style={{ color: C.muted }}>No closed trades in {row.symbol}.</div>
-          : row.journal.map((j, i) => <div key={i} style={{ color: C.mid }}>{j.closedAt} · {j.kind || "trade"} · {j.label} · <span style={{ color: j.pnl == null ? C.muted : j.pnl >= 0 ? C.green : C.red }}>{money(j.pnl)} USD</span>{j.r != null ? ` · ${j.r >= 0 ? "+" : "−"}${Math.abs(j.r).toFixed(1)}R` : ""}</div>)}
+          : row.journal.map((j, i) => <div key={i} style={{ color: C.mid }}>{j.closedAt} · {j.kind || "trade"} · {j.label} · <span style={{ color: j.pnl == null ? C.muted : j.pnl >= 0 ? C.green : C.red }}>{cm(j.pnl)}</span>{j.r != null ? ` · ${j.r >= 0 ? "+" : "−"}${Math.abs(j.r).toFixed(1)}R` : ""}</div>)}
       </div>
       <PairBox row={row} rows={allRows} pairs={pairs} onEdit={onEdit} busy={busy} />
       {(ed.confirm || ed.ungroup) && (
@@ -346,9 +352,12 @@ export function BookBlotter() {
   // THE STRIP (Book redesign B2): what a PM reads before the list. P&L is summed per currency,
   // never converted here; USD leads, the rest are named.
   const byCcy = sumBy(all, r => r.currency || "USD", r => r.pnl);
-  const usd = byCcy.USD ?? null;
   const other = Object.entries(byCcy).filter(([c]) => c !== "USD");
-  const hedgeValue = sumBy(all.filter(r => r.book === "hedge"), r => r.currency || "USD", r => r.value).USD ?? null;
+  // One USD figure, each row converted at the rate the strip names; a row with no rate is counted
+  // and named, never added in as if it were dollars.
+  const usdSum = (rs, k) => { const ok = rs.filter(r => r[k] != null); return { v: ok.length ? ok.reduce((a, r) => a + r[k], 0) : null, missing: rs.filter(r => r[k] == null && (k === "pnlUsd" ? r.pnl != null : r.kind !== "future" && r.value != null)).length }; };
+  const totalPnl = usdSum(all, "pnlUsd");
+  const hedgeValue = usdSum(all.filter(r => r.book === "hedge"), "valueUsd");
   const unlabelled = all.filter(r => !r.book).length;
   const views = [["all", "All", all.length], ...(d.books || []).map(b => [b.id, b.label, all.filter(r => r.book === b.id).length]).filter(([, , n]) => n),
     ...(unlabelled ? [["none", "Unlabelled", unlabelled]] : [])];
@@ -367,12 +376,13 @@ export function BookBlotter() {
   return (
     <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: 8, minWidth: 0 }}>
-        {tile("Open P&L", usd == null ? "—" : `${money(usd)} USD`, tone(usd), other.length ? other.map(([c, v]) => `${money(v)} ${c}`).join(" · ") : "IBKR close")}
+        {tile("Open P&L, USD", cm(totalPnl.v), tone(totalPnl.v), [other.length ? `incl. ${other.map(([c, v]) => cm(v, c)).join(" · ")}` : "IBKR close", totalPnl.missing ? `${totalPnl.missing} not converted` : ""].filter(Boolean).join(" · "))}
         {tile("Needs you", String((d.inbox || []).length), (d.inbox || []).length ? C.amber : C.green, (d.inbox || []).length ? "below the strip" : "nothing waiting")}
         {tile("Positions", String(all.length), null, (d.books || []).map(b => [b.label, all.filter(r => r.book === b.id).length]).filter(([, n]) => n).map(([l, n]) => `${l} ${n}`).join(" · "))}
-        {tile("Hedges worth", hedgeValue == null ? "—" : `${num(hedgeValue, 0)} USD`, null, "marked value of the Hedges book")}
+        {tile("Hedges worth, USD", hedgeValue.v == null ? "—" : cp(hedgeValue.v, "USD", 0), null, `marked value, futures excluded${hedgeValue.missing ? ` · ${hedgeValue.missing} not converted` : ""}`)}
         {tile("vs IBKR live", d.live ? (d.live.ok ? "In step" : "Differs") : "—", d.live ? (d.live.ok ? C.green : C.amber) : C.muted, `statement of ${d.asOf}`)}
       </div>
+      {(d.fx || []).length > 0 && <div style={{ fontSize: 12, color: C.muted }}><b style={{ color: C.text }}>Totals in USD.</b> Rows show their own currency. {d.fx.map((f, i) => <span key={f.currency} style={{ color: f.rate == null ? C.red : C.muted }}>{i ? " · " : ""}{f.currency} {f.rate == null ? "no rate: not in the USD totals" : `at ${f.rate} per $ (${f.source || "source unknown"})`}</span>)}</div>}
       {note && <div style={{ fontSize: 12.5, fontWeight: 700, color: note.ok ? C.green : C.red }}>{note.text}</div>}
       {(d.inbox || []).length > 0 && <Inbox items={d.inbox || []} onPick={pickRow} onEdit={onEdit} busy={busy} />}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
@@ -392,16 +402,16 @@ export function BookBlotter() {
               <thead><tr><th style={th}>Position</th><th style={{ ...th, textAlign: "right" }}>P&amp;L</th><th style={{ ...th, textAlign: "right" }}>%</th><th style={{ ...th, textAlign: "right" }}>Held</th><th style={th}>Next</th><th style={th}>Rules</th></tr></thead>
               <tbody>
                 {grouped.map(([g, rs]) => {
-                  const sub = sumBy(rs, r => r.currency || "USD", r => r.pnl).USD;
+                  const sub = usdSum(rs, "pnlUsd");
                   return [
-                    <tr key={"g" + g}><td colSpan={6} style={{ ...td, ...LBL, background: alpha(C.bdr, 0x40) }}>{g} · {rs.length}{sub != null ? <span style={{ float: "right", color: tone(sub) }}>{money(sub)} USD</span> : null}</td></tr>,
+                    <tr key={"g" + g}><td colSpan={6} style={{ ...td, ...LBL, background: alpha(C.bdr, 0x40) }}>{g} · {rs.length}{sub.v != null ? <span style={{ float: "right", color: tone(sub.v) }}>{cm(sub.v)}{sub.missing ? ` · ${sub.missing} not converted` : ""}</span> : null}</td></tr>,
                     ...rs.map(r => {
                       const nx = nextDate(r);
                       return (
                         <tr key={r.id} onClick={() => pickRow(r.id)} style={{ cursor: "pointer", background: row?.id === r.id ? alpha(C.blue, 0x12) : "transparent", boxShadow: row?.id === r.id ? `inset 3px 0 ${C.blue}` : "none" }}>
                           <td style={{ ...td, whiteSpace: "normal" }}><b>{r.label}</b>{r.side === "short" ? " · short" : ""}{r.pair && by !== "pair" ? <span style={{ color: C.muted, fontSize: 12 }}> · {r.pair.name}</span> : null}
-                            <div style={{ fontSize: 11.5, color: C.muted }}>{num(r.qty, 4)} @ {num(r.avg, 4)} · mark {num(r.mark, 4)}{r.currency !== "USD" ? ` ${r.currency}` : ""}</div></td>
-                          <td style={{ ...tdn, color: tone(r.pnl) }}>{money(r.pnl)}</td>
+                            <div style={{ fontSize: 11.5, color: C.muted }}>{num(r.qty, 4)} @ {cp(r.avg, r.currency)} · mark {cp(r.mark, r.currency)}</div></td>
+                          <td style={{ ...tdn, color: tone(r.pnl) }} title={r.currency !== "USD" && r.pnlUsd != null ? `≈ ${cm(r.pnlUsd)}` : undefined}>{cm(r.pnl, r.currency)}</td>
                           <td style={{ ...tdn, color: tone(r.pnlPct) }}>{pct(r.pnlPct)}</td>
                           <td style={{ ...tdn, color: C.mid }}>{daysSince(r.opened)}</td>
                           <td style={{ ...td, color: nx?.soon ? C.amber : C.mid }}>{nx ? nx.text : "—"}</td>

@@ -55,14 +55,14 @@ export function UaeIncomePanel() {
         <div style={{ overflowX: "auto" }}>
           <table style={{ borderCollapse: "collapse", width: "100%" }}>
             <thead><tr>
-              <th style={{ ...th, textAlign: "left" }}>Name</th><th style={th}>Price</th><th style={th}>Trailing</th><th style={th}>Yield</th><th style={th}>TV yield</th>
-              <th style={th}>3y growth</th><th style={th}>Yield on cost</th><th style={th}>Income / yr</th><th style={{ ...th, textAlign: "left" }}>Next ex-date</th><th style={th}>Working buy</th><th style={{ ...th, textAlign: "left" }}>Last announcement</th>
+              <th style={{ ...th, textAlign: "left" }}>Name</th><th style={th}>Price, AED</th><th style={th}>Trailing, AED</th><th style={th}>Yield</th><th style={th}>TV yield</th>
+              <th style={th}>3y growth</th><th style={th}>Yield on cost</th><th style={th}>Income / yr</th><th style={{ ...th, textAlign: "left" }}>Next ex-date</th><th style={th}>Working buy, AED</th><th style={{ ...th, textAlign: "left" }}>Last announcement</th>
             </tr></thead>
             <tbody>{(d.rows || []).map(r => (
               <tr key={r.id}>
                 <td style={{ ...td, textAlign: "left" }}>
                   <div style={{ fontWeight: 800 }}>{r.name} <span style={{ fontSize: 10.5, color: C.lbl }}>{r.exchange}</span></div>
-                  <div style={{ fontSize: 10.5, color: r.stage === "held" ? C.green : C.muted }}>{r.stage}{r.held ? ` · ${r.held.qty.toLocaleString("en-US")} @ ${px(r.held.avgCost)}` : ""}</div>
+                  <div style={{ fontSize: 10.5, color: r.stage === "held" ? C.green : C.muted }}>{r.stage}{r.held ? ` · ${r.held.qty.toLocaleString("en-US")} @ AED ${px(r.held.avgCost)}` : ""}</div>
                   {r.manual && <div style={{ fontSize: 10.5, color: C.amber }}>{r.manual}</div>}
                 </td>
                 <td style={td}>{px(r.price)}</td>
