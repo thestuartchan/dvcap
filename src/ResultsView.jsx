@@ -8,6 +8,7 @@ import { C, alpha } from "./theme.js";
 import { Card, SLabel, Explainer } from "./ui.jsx";
 import { PerformancePanel } from "./PerformancePanel.jsx";
 import { CURRENCIES } from "../lib/fxrates.js";
+import { RECORD_START, RECORD_LABEL } from "../lib/record.js";
 
 const LBL = { fontSize: 10.5, fontWeight: 800, color: C.lbl, textTransform: "uppercase", letterSpacing: 0.4 };
 const BTN = { fontSize: 12, fontWeight: 700, padding: "5px 10px", borderRadius: 8, cursor: "pointer", border: "1.5px solid " + C.bdr, background: "transparent", color: C.text };
@@ -16,12 +17,29 @@ const usd = (x) => (x == null ? "—" : `${x < 0 ? "−" : "+"}$${Math.abs(Math.
 const native = (x, ccy) => { if (x == null) return "—"; const sg = CURRENCIES[ccy]?.sign || ccy; const v = Math.abs(Math.round(x)).toLocaleString("en-US"); return `${x < 0 ? "−" : "+"}${/^[A-Z]{2,}$/.test(sg) ? `${sg} ${v}` : `${sg}${v}`}`; };
 const tone = (x) => (x == null ? C.muted : x >= 0 ? C.green : C.red);
 const KIND_LABEL = { day: "Day", swing: "Swing", hold: "Hold", hedge: "Hedge", family: "Family" };
-const PERIODS = [["30", "30 days"], ["90", "90 days"], ["ytd", "Year to date"], ["365", "12 months"]];
+const PERIODS = [["30", "30 days"], ["90", "90 days"], ["ytd", "Year to date"], ["365", "12 months"], ["record", `Since ${RECORD_LABEL}`]];
 const nyToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
-const fromOf = (p, today) => (p === "ytd" ? `${today.slice(0, 4)}-01-01` : new Date(Date.parse(`${today}T12:00:00Z`) - Number(p) * 864e5).toISOString().slice(0, 10));
+// Every period starts at the record's start at the earliest (lib/record.js): the dormant months before it are not counted.
+const fromOf = (p, today) => { const f = p === "record" ? RECORD_START : p === "ytd" ? `${today.slice(0, 4)}-01-01` : new Date(Date.parse(`${today}T12:00:00Z`) - Number(p) * 864e5).toISOString().slice(0, 10); return f < RECORD_START ? RECORD_START : f; };
 
-async function fetchJournal({ period, kind, scope }) {
-  const to = nyToday(), from = fromOf(period, to);
+// A calendar month "YYYY-MM" → its first and last day (to today at the latest).
+const monthRange = (m, today) => { const [y, mo] = m.split("-").map(Number); const last = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); return [`${m}-01` < RECORD_START ? RECORD_START : `${m}-01`, last > today ? today : last]; };
+// The months the record covers, newest first.
+const recordMonths = (today) => { const out = []; for (let m = today.slice(0, 7); m >= RECORD_START.slice(0, 7);) { out.push(m); const [y, mo] = m.split("-").map(Number); m = mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`; } return out; };
+const monthName = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+// The period's from → to: a preset, one calendar month, or a custom range (never before the record).
+function rangeOf({ period, month, custom }, today) {
+  if (period === "month" && month) return monthRange(month, today);
+  if (period === "custom") {
+    const f = custom.from && custom.from > RECORD_START ? custom.from : RECORD_START;
+    const t = custom.to && custom.to < today ? custom.to : today;
+    return f <= t ? [f, t] : [t, f];
+  }
+  return [fromOf(period, today), today];
+}
+
+async function fetchJournal({ range, kind, scope }) {
+  const [from, to] = range;
   const q = new URLSearchParams({ book2: "journal", from, to, ...(kind ? { kind } : {}), ...(scope !== "all" ? { scope } : {}) });
   try {
     const r = await fetch(`/api/flex-sync?${q}`, { credentials: "include" });
@@ -77,6 +95,8 @@ function NoteEditor({ e, onSaved }) {
 
 function JournalPanel() {
   const [period, setPeriod] = useState("30");
+  const [month, setMonth] = useState(null);
+  const [custom, setCustom] = useState({ from: RECORD_START, to: nyToday() });
   const [kind, setKind] = useState(null);
   const [scope, setScope] = useState("all");
   const [res, setRes] = useState({ d: null, err: null });
@@ -85,9 +105,10 @@ function JournalPanel() {
   const [n, setN] = useState(0);   // bumps to re-read after a save
   useEffect(() => {
     let off = false;
-    fetchJournal({ period, kind, scope }).then(r => { if (!off) { setRes(r); setLoading(false); } });
+    fetchJournal({ range: rangeOf({ period, month, custom }, nyToday()), kind, scope }).then(r => { if (!off) { setRes(r); setLoading(false); } });
     return () => { off = true; };
-  }, [period, kind, scope, n]);
+  }, [period, month, custom, kind, scope, n]);
+  const today = nyToday();
   const choose = (fn) => (v) => { setLoading(true); fn(v); };
 
   const d = res.d, s = d?.summary || null;
@@ -102,6 +123,19 @@ function JournalPanel() {
     <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
         {PERIODS.map(([k, l]) => <button key={k} id={`j-period-${k}`} style={pill(period === k)} onClick={() => choose(setPeriod)(k)}>{l}</button>)}
+        <select id="j-month" value={period === "month" ? month || "" : ""} onChange={e => { if (!e.target.value) return; setLoading(true); setMonth(e.target.value); setPeriod("month"); }}
+          style={{ ...pill(period === "month"), appearance: "auto" }}>
+          <option value="">Month…</option>
+          {recordMonths(today).map(m => <option key={m} value={m}>{monthName(m)}</option>)}
+        </select>
+        <button id="j-period-custom" style={pill(period === "custom")} onClick={() => choose(setPeriod)("custom")}>Custom</button>
+        {period === "custom" && (
+          <span style={{ display: "flex", gap: 4, alignItems: "center", fontSize: 12.5 }}>
+            <input id="j-from" type="date" value={custom.from} min={RECORD_START} max={today} onChange={e => { setLoading(true); setCustom(c => ({ ...c, from: e.target.value })); }} style={{ ...IN, width: "auto", marginTop: 0 }} />
+            <span style={{ color: C.muted }}>→</span>
+            <input id="j-to" type="date" value={custom.to} min={RECORD_START} max={today} onChange={e => { setLoading(true); setCustom(c => ({ ...c, to: e.target.value })); }} style={{ ...IN, width: "auto", marginTop: 0 }} />
+          </span>
+        )}
         <span style={{ width: 10 }} />
         <button style={pill(!kind)} onClick={() => choose(setKind)(null)}>All kinds</button>
         {Object.entries(KIND_LABEL).map(([k, l]) => <button key={k} id={`j-kind-${k}`} style={pill(kind === k)} onClick={() => choose(setKind)(k)}>{l}</button>)}
