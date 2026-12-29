@@ -21,7 +21,7 @@
 // The statement's own numbers are in the RESPONSE, which goes to the caller. The only thing that
 // reaches Discord is lib/flex.js's summary, which carries symbols and counts and no sizes.
 
-import { kvGetJson, kvSetJson, kvSetJsonEx, kvConfigured, CONSOLE_KEY, FLEX_NOTE_KEY, CASHBOOK_KEY, OPTION_MARKS_KEY, CONSOLE_SNAP_PREFIX, CONSOLE_SNAPS_KEY } from '../lib/kv.js';
+import { kvGetJson, kvSetJson, kvSetJsonEx, kvConfigured, WALLET_SNAPSHOT_KEY, CONSOLE_KEY, FLEX_NOTE_KEY, CASHBOOK_KEY, OPTION_MARKS_KEY, CONSOLE_SNAP_PREFIX, CONSOLE_SNAPS_KEY } from '../lib/kv.js';
 import { restoreNotes, pickSnapshot, restoreRows, dropPhantomCloses } from '../lib/bookRestore.js';
 import { editRule } from '../lib/deskRuleEdits.js';
 import { nextRev } from '../lib/consoleRev.js';
@@ -129,6 +129,8 @@ import { optionPlans, positionsByContract, costsByContract, planLine, planFix, a
 import { buildBook, migrateRows, compareBooks, BOOK2_NOTES_KEY, BOOK2_SHADOW_KEY, BOOK2_PUBLISH_KEY, NOTES_VERSION } from '../lib/bookEngine.js';
 import { bookRiskPayload } from '../lib/bookRiskFeed.js';
 import { IDEAS_KEY, pipelineView } from '../lib/ideas.js';
+import { cryptoView, walletSummary, setCryptoBook, CRYPTO_VIEW_KEY, CRYPTO_NOTES_KEY, CRYPTO_TTL_S } from '../lib/cryptoBook.js';
+import { fetchHlAccount, fetchHlSpot, fetchSpotContext, fetchHyperliquid } from '../lib/hyperliquid.js';
 import { BOOK2_RISK_PX_KEY, fxSymbolsOf, ratesFrom } from '../lib/bookRisk.js';
 import { yahooDailyMap } from '../lib/yahoo.js';
 import { bookContracts, IBKR_POSITIONS_KEY } from '../lib/ibkrPositions.js';
@@ -945,6 +947,39 @@ export default async function handler(req, res) {
       if (!(await kvSetJson(DESK_RULES_KEY, r.mirror))) return res.status(200).json({ ok: false, why: 'the rule could not be saved' });
       return res.status(200).json({ ok: true, ...(r.rule ? { rule: r.rule } : {}), ...(r.removed ? { removed: r.removed } : {}), note: 'checked at the next 16:20 New York close' });
     } catch { console.error('book2 rule failed'); return res.status(200).json({ ok: false, why: 'the rule could not be saved' }); }
+  }
+  // ?book2=crypto — crypto as its own account in Positions (lib/cryptoBook.js): Hyperliquid perps and
+  // spot read live (kept a minute; &fresh=1 rereads), the on-chain wallet from the weekly card's
+  // snapshot. ?book2=crypto-book (POST {id, book}) — a crypto row's book. Private, never cached.
+  if (String(req.query?.book2 ?? '') === 'crypto') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      if (String(req.query?.fresh ?? '') !== '1') {
+        const c = await kvGetJson(CRYPTO_VIEW_KEY).catch(() => null);
+        if (c?.at && Date.parse(c.at) > Date.now() - CRYPTO_TTL_S * 1000) {
+          const notes = (await kvGetJson(CRYPTO_NOTES_KEY).catch(() => null)) || {};
+          return res.status(200).json({ ...cryptoView({ ...c.raw, notes, at: c.at }), cached: true });
+        }
+      }
+      const [account, spotCtx, mk, snap, notes] = await Promise.all([fetchHlAccount(), fetchSpotContext(), fetchHyperliquid(),
+        kvGetJson(WALLET_SNAPSHOT_KEY).catch(() => null), kvGetJson(CRYPTO_NOTES_KEY).catch(() => null)]);
+      const spot = await fetchHlSpot({ context: spotCtx });
+      const at = new Date().toISOString();
+      const raw = { account, markets: mk?.markets || {}, spot, wallet: walletSummary(snap) };
+      await kvSetJsonEx(CRYPTO_VIEW_KEY, { at, raw }, CRYPTO_TTL_S * 5).catch(() => {});
+      return res.status(200).json(cryptoView({ ...raw, notes: notes || {}, at }));
+    } catch { console.error('book2 crypto failed'); return res.status(200).json({ ok: false, why: 'crypto could not be read' }); }
+  }
+  if (String(req.query?.book2 ?? '') === 'crypto-book') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (req.method !== 'POST') return res.status(405).json({ ok: false, why: 'POST {id, book}' });
+    try {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+      const r = setCryptoBook((await kvGetJson(CRYPTO_NOTES_KEY).catch(() => null)) || {}, { id: body.id, book: body.book ?? null });
+      if (r.error) return res.status(200).json({ ok: false, why: r.error });
+      if (!(await kvSetJson(CRYPTO_NOTES_KEY, r.notes))) return res.status(200).json({ ok: false, why: 'the book could not be saved' });
+      return res.status(200).json({ ok: true });
+    } catch { console.error('book2 crypto-book failed'); return res.status(200).json({ ok: false, why: 'the book could not be saved' }); }
   }
   // ?book2=pipeline — the Pipeline (lib/ideas.js, Book redesign B6): Trading Ideas cards (copied by the
   // 16:38 run's put_ideas), staged plans and how far each has filled, the positions they became, and
