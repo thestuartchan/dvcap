@@ -1,7 +1,7 @@
 // test/officials.test.mjs — the Senate and the President / VP trade filings (lib/officials.js):
 // list parsing, the Senate report table, the OGE 278-T filter, cold start, once-only posting, and the
 // agreement form being posted before the Senate search. Made-up filers and fake tickers only.
-import { senateRows, senateTrades, senateCard, ogeFilings, ogeCard, runOge, runSenate, senateMaintenance, SENATE_DOWN_KEY, SENATE_SEEN_KEY, OGE_SEEN_KEY, OGE_BACKFILL_KEY } from '../lib/officials.js';
+import { senateRows, senateTrades, senateCard, senateFlags, ogeFilings, ogeCard, runOge, runSenate, senateMaintenance, SENATE_DOWN_KEY, SENATE_SEEN_KEY, OGE_SEEN_KEY, OGE_BACKFILL_KEY } from '../lib/officials.js';
 let pass = 0, fail = 0;
 const eq = (n, g, w) => { const ok = JSON.stringify(g) === JSON.stringify(w); console.log(`${ok ? '✅' : '❌'} ${n}` + (ok ? '' : `  got ${JSON.stringify(g)} want ${JSON.stringify(w)}`)); ok ? pass++ : fail++; };
 const memKv = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, set: async (k, v) => { m.set(k, v); return true; } }; };
@@ -73,10 +73,11 @@ const fakeSenate = async (url, opts = {}) => {
   return res('', { status: 404 });
 };
 const skv = memKv(); skv.m.set(SENATE_SEEN_KEY, ['zzz']);
-const sp = []; const s = await runSenate({ fetchImpl: fakeSenate, kv: skv, deliver: async (c) => { sp.push(c); return 'id'; } });
+const sp = []; const s = await runSenate({ fetchImpl: fakeSenate, kv: skv, watch: new Set(['ZZQ']), deliver: async (c) => { sp.push(c); return 'id'; } });
 eq('the agreement is posted before the search', calls.slice(0, 3).map(c => [c[0], c[1]]), [['GET', '/search/home/'], ['POST', '/search/home/'], ['POST', '/search/report/data/']]);
 eq('agreement body carries the form token', calls[1][2], 'prohibition_agreement=1&csrfmiddlewareto');
-eq('two new filings posted, one read', [s.new, s.posted, s.read], [2, 2, 1]);
+eq('two new filings: the read one with a watchlist trade posts; the paper one (nothing to flag) is remembered, not posted', [s.new, s.posted, s.read, s.skipped], [2, 1, 1, 1]);
+eq('only the flagged trade is on the card, with its flag', [/ZZQ/.test(sp[0].embeds[0].description), /BONDS/.test(sp[0].embeds[0].description), /_watchlist_/.test(sp[0].embeds[0].description)], [true, false, true]);
 eq('the report trades are on the card', /\*\*ZZQ\*\*/.test(sp[0].embeds[0].description), true);
 eq('seen, so never twice', (await runSenate({ fetchImpl: fakeSenate, kv: skv, deliver: async () => 'id' })).new, 0);
 
@@ -98,6 +99,11 @@ const d4 = await runSenate({ now: new Date('2030-11-18T19:41:00Z'), fetchImpl: f
 eq('back up: catches up on what it missed and clears the outage', [d4.ok, d4.new, dkv.m.get(SENATE_DOWN_KEY)], [true, 2, null]);
 const e5 = await runSenate({ fetchImpl: async (url, opts = {}) => url.endsWith('/search/report/data/') ? res('Service Unavailable', { status: 503 }) : fakeSenate(url, opts), kv: memKv(), deliver: async () => 'id' });
 eq('a 503 without the maintenance page is still a failure', [e5.ok, e5.why], [false, 'Senate list HTTP 503']);
+
+
+eq('senate flags: watchlist, $250k+ band, option; a small trade in a name not watched has none',
+  [senateFlags({ ticker: 'zzq', amount: '$1,001 - $15,000' }, { watch: new Set(['ZZQ']) }), senateFlags({ ticker: 'ZZX', amount: '$250,001 - $500,000' }), senateFlags({ ticker: 'ZZX', asset: 'ZZX call option', amount: '$1,001 - $15,000' }), senateFlags({ ticker: 'ZZX', amount: '$1,001 - $15,000' })],
+  [['watchlist'], ['$250k+'], ['option'], []]);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

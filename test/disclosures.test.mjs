@@ -1,6 +1,6 @@
 // test/disclosures.test.mjs — politicians' and insiders' trades from the filings (lib/disclosures.js).
 import { deflateRawSync } from 'node:zlib';
-import { unzipEntry, parseHouseIndex, parsePtrText, companyName, settleCompany, amountMin, flagsFor, congressCard, parseForm4, form4Flags, insiderClusters, insiderScanCard, insiderRoundupCard, parseCurrentFeed, ideaTickers, watchSet } from '../lib/disclosures.js';
+import { unzipEntry, parseHouseIndex, parsePtrText, companyName, settleCompany, amountMin, flagsFor, congressCard, parseForm4, form4Flags, liveRow, insiderClusters, insiderScanCard, insiderRoundupCard, parseCurrentFeed, ideaTickers, watchSet } from '../lib/disclosures.js';
 let pass = 0, fail = 0;
 const eq = (n, g, w) => { const ok = JSON.stringify(g) === JSON.stringify(w); console.log(`${ok ? '✅' : '❌'} ${n}` + (ok ? '' : `  got ${JSON.stringify(g)} want ${JSON.stringify(w)}`)); ok ? pass++ : fail++; };
 
@@ -110,6 +110,12 @@ const atom = `<feed><entry><title>4 - DOE JANE (0001) (Reporting)</title><link r
 eq('latest-filings feed: one row per Form 4, from the issuer entry', parseCurrentFeed(atom), [{ cik: '1121788', acc: '000119312526452288' }]);
 eq('idea tickers: pairs give both legs', ideaTickers([{ ticker: 'XSW/SOXX' }, { ticker: 'RSP vs QQQ' }, { ticker: 'NKE' }, {}]), ['XSW', 'SOXX', 'RSP', 'QQQ', 'NKE']);
 eq('watchlist: US tickers only, from the book and the env list', [...watchSet(['NVDA', '0981.HK', 'MCL', 'BRK.B', 'DEWA.AE'], 'crwd, xsw')], ['NVDA', 'MCL', 'BRK.B', 'CRWD', 'XSW']);
+
+
+// ── the live card posts key rows only (alert noise review, 29 Dec 2026) ──
+eq('live card: a CEO buy and a watchlist buy post; a market-wide $500k+ director buy waits for Friday',
+  [liveRow({ ...ceoBuy, ...form4Flags(ceoBuy) }), liveRow({ ...buy, ...form4Flags(buy, { watch: W }) }, { watch: W }), liveRow({ ...bigBuy, ...form4Flags(bigBuy) })], [true, true, false]);
+eq('live card: an unplanned watchlist sale posts; nothing flagged never does', [liveRow({ ...sale, ...form4Flags(sale, { watch: W }) }, { watch: W }), liveRow({ ...buy, ...form4Flags(buy) })], [true, false]);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

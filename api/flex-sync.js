@@ -192,7 +192,10 @@ async function tell(rec, asOf, tradePlan = null, journal = null) {
   const seen = await kvGetJson(SEEN_KEY);
   if (seen?.sig === sig) return { posted: false, reason: 'unchanged since the last run' };
   await kvSetJson(SEEN_KEY, { sig, at: new Date().toISOString() });
-  const line = [traded, journaled, summariseActionable(rec, { forChannel: true })].filter(Boolean).join(' · ');
+  // THE TRADES THEMSELVES ARE NOT REPEATED HERE (Stu, 29 Dec 2026: alert noise review). The trade
+  // card's opened / closed alerts announce the same trades minutes later in the same channel, so
+  // this note carries only what needs acting on and the journal's line.
+  const line = [journaled, summariseActionable(rec, { forChannel: true })].filter(Boolean).join(' · ');
   if (!line) return { posted: false, reason: 'nothing needs acting on' };
   const hook = webhookFromEnv();
   if (!hook) return { posted: false, reason: 'no webhook configured' };
