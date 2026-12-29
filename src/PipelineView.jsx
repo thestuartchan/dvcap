@@ -33,6 +33,7 @@ function PCard({ c, onPick, picked, onOpenPositions }) {
       {c.sub && <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{c.sub}</div>}
       {c.side && <span style={{ fontSize: 10.5, color: /short/i.test(c.side) ? C.red : C.green, fontWeight: 700 }}>{c.side}</span>}
       {c.gapPct != null && <span style={{ fontSize: 11, color: c.gapPct <= 2 ? C.amber : C.muted }}> · {c.gapPct > 0 ? `${c.gapPct}% above the level` : "at or below the level"}</span>}
+      {c.unmatched && <div style={{ fontSize: 11, fontWeight: 700, color: C.amber, marginTop: 2 }}>taken · not found in the book</div>}
       {c.positionId && <button onClick={(e) => { e.stopPropagation(); onOpenPositions(); }} style={{ marginTop: 4, fontSize: 11, fontWeight: 700, border: "1px solid " + C.bdr, background: "transparent", color: C.blue, borderRadius: 6, padding: "1px 6px", cursor: "pointer" }}>In Positions ›</button>}
     </div>
   );
@@ -105,8 +106,10 @@ export function PipelineView({ onGo = () => {} }) {
         <Explainer rows={[
           ["Ideas", "Trading Ideas cards watching or ready with no plan, then UAE working-buy levels"],
           ["Staged", "A plan written (put_plan), waiting for IBKR to fill it; lapses after 3 sessions with no fill"],
-          ["Entered", "Part of the plan filled, or a card marked taken that the book does not hold yet"],
+          ["Entered", "Part of the plan filled"],
           ["Live", "Filled and still held: open it in Positions for its rules and P&L"],
+          ["Matching", "A taken card matches on any leg (pairs, baskets), the futures root (NKD, N225MC) or the FX market (USD/JPY)"],
+          ["Not found", "Taken on the card, no open position matches: shown in Live, tagged amber"],
           ["Moves", "A fill moves a card on by itself: the plan matching reads IBKR's positions each close"],
         ]} />
       </Card>
