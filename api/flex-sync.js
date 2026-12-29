@@ -141,7 +141,7 @@ import { DESK_CHECKS_KEY, DESK_RULES_KEY, checksView } from '../lib/deskRules.js
 import { flexTokenExpires, flexFailureKind } from '../lib/flexStatus.js';
 import { parseTrades, tradeSections, planTrades, applyPlan, verify, planTouches, summariseTrades, unrecordedTrades, dropCreatedAdds, partialBatch } from '../lib/flexTrades.js';
 import { fetchStatement, reconcile, summarise, summariseActionable, signatureOf, planAck, reconcilingFill, flexEnv, perfQueryId, perfFallbackQueryId, flexConfigured, isoDate, optionFindings, addLabel, cashBookOf, optionMarksOf, classOf, optionContractOf } from '../lib/flex.js';
-import { post, webhookFromEnv, privateWebhookFromEnv } from '../lib/discord.js';
+import { post, privateWebhookFromEnv } from '../lib/discord.js';
 import { sendAlert } from '../lib/alerts.js';
 import { refresh } from './tradecard.js';
 import { authorised as gate, refusalReason } from '../lib/apiauth.js';
@@ -197,8 +197,10 @@ async function tell(rec, asOf, tradePlan = null, journal = null) {
   // this note carries only what needs acting on and the journal's line.
   const line = [journaled, summariseActionable(rec, { forChannel: true })].filter(Boolean).join(' · ');
   if (!line) return { posted: false, reason: 'nothing needs acting on' };
-  const hook = webhookFromEnv();
-  if (!hook) return { posted: false, reason: 'no webhook configured' };
+  // STU'S PRIVATE CHANNEL (Stu, 29 Dec 2026): the statement note is about his own book, so it no
+  // longer goes to the trades channel friends read.
+  const hook = privateWebhookFromEnv();
+  if (!hook) return { posted: false, reason: 'DISCORD_PRIVATE_WEBHOOK unset' };
   // Through the one alert module (lib/alerts.js). The log line carries counts and symbols only, as the post does.
   const sent = await sendAlert({ source: 'statement', payload: { content: `🧾 IBKR statement ${asOf || ''} — ${line}`.trim(), allowed_mentions: { parse: [] } },
     items: [{ ruleId: `statement:${asOf || 'latest'}`, title: line, state: 'notice' }] }, { deliver: post, kv: { get: kvGetJson, set: kvSetJson }, webhook: hook });
