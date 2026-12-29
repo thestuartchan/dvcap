@@ -45,7 +45,7 @@ import { TC_TODAY_KEY } from '../lib/sameDayFills.js';
 import { tvDaily } from '../lib/tradingview.js';
 import { tvFutureSymbol } from '../lib/futuresQuote.js';
 import { statementMark } from '../lib/listings.js';
-import { buildInboxPing, inboxPingPayload, inboxPingRateKey, INBOX_PING_LAST_KEY, INBOX_PING_DEDUPE_S, INBOX_PING_RATE_PER_HOUR } from '../lib/inboxPing.js';
+import { buildInboxPing, buildPingFailure, inboxPingPayload, inboxPingRateKey, INBOX_PING_LAST_KEY, INBOX_PING_DEDUPE_S, INBOX_PING_RATE_PER_HOUR, INBOX_FAIL_KEY, INBOX_FAIL_DEDUPE_S } from '../lib/inboxPing.js';
 import { runCongress, runInsiderScan, runInsiderRoundup, watchSet, ideaTickers, IDEAS_TICKERS_KEY, DISCLOSURES_EXTRA_KEY } from '../lib/disclosures.js';
 import { runSenate, runOge, runOgeAnnual } from '../lib/officials.js';
 import { secUserAgent } from '../lib/secDes.js';
@@ -530,7 +530,7 @@ export async function ideasCard(req, res, { webhook = ideasWebhookFromEnv(), kv 
 export async function inboxPing(req, res, {
   webhook = privateWebhookFromEnv(),
   kv = { get: kvGetJson, setEx: kvSetJsonEx, incr: kvIncrEx, configured: kvConfigured },
-  poster = post, now = () => new Date(),
+  poster = post, now = () => new Date(), retryMs = 1500,
 } = {}) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (!hasIdeasToken(req)) return refuse(res, 'not authorised for the inbox ping');
@@ -540,14 +540,19 @@ export async function inboxPing(req, res, {
   if (n != null && n > INBOX_PING_RATE_PER_HOUR) return res.status(429).json({ ok: false, reason: `at most ${INBOX_PING_RATE_PER_HOUR} calls an hour` });
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { return res.status(422).json({ ok: false, reason: 'the body is not JSON' }); } }
-  const built = buildInboxPing(body);
+  // { failed: {...} }: the sweeper reporting that its own ping failed (lib/inboxPing.js buildPingFailure).
+  const failure = body && typeof body === 'object' && body.failed !== undefined;
+  const built = failure ? buildPingFailure(body) : buildInboxPing(body);
   if (!built.ok) return res.status(422).json({ ok: false, reason: built.reason });
   if (!webhook) return res.status(200).json({ ok: false, reason: 'no private webhook' });
-  const last = await kv.get(INBOX_PING_LAST_KEY).catch(() => null);
+  const lastKey = failure ? INBOX_FAIL_KEY : INBOX_PING_LAST_KEY;
+  const last = await kv.get(lastKey).catch(() => null);
   if (last && last.key === built.key) return res.status(200).json({ ok: true, skipped: 'duplicate' });
-  const id = await poster(webhook, inboxPingPayload(built.message)).catch(() => null);
+  // One retry: a Discord hiccup should not cost the ping.
+  let id = await poster(webhook, inboxPingPayload(built.message)).catch(() => null);
+  if (!id) { await new Promise(r => setTimeout(r, retryMs)); id = await poster(webhook, inboxPingPayload(built.message)).catch(() => null); }
   if (!id) return res.status(200).json({ ok: false, reason: 'Discord did not accept the post' });
-  await kv.setEx(INBOX_PING_LAST_KEY, { key: built.key, at: now().toISOString() }, INBOX_PING_DEDUPE_S).catch(() => null);
+  await kv.setEx(lastKey, { key: built.key, at: now().toISOString() }, failure ? INBOX_FAIL_DEDUPE_S : INBOX_PING_DEDUPE_S).catch(() => null);
   return res.status(200).json({ ok: true, posted: true });
 }
 

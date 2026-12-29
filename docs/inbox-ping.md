@@ -16,3 +16,10 @@
 | Replies | `{ ok: true, posted: true }`, `{ ok: true, skipped }`, or `{ ok: false, reason }` (401 / 405 / 422 / 429) |
 
 Never in a reply, log or test: the token or the webhook URL.
+
+## A failed ping (29 Dec 2026)
+
+The route retries Discord once before answering `Discord did not accept the post`. When the sweeper's own
+ping still fails, it sends `{ "failed": { "reason": "<short reason, no token>", "http": <code> } }` to the
+same route with the same token: one fixed line, `⚠️ Relay Inbox ping failed (HTTP <code>): <reason>`, plus the
+inbox link, to the private channel. The same failure is posted at most once every 3 hours.

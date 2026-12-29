@@ -38,7 +38,7 @@ const mkRes = () => { const r = { code: 0, headers: {} }; r.status = (c) => { r.
 const store = {}, counts = {};
 const kv = { configured: () => true, get: async (k) => store[k] ?? null, setEx: async (k, v) => { store[k] = v; return true; }, incr: async (k) => (counts[k] = (counts[k] || 0) + 1) };
 const posts = [];
-const deps = { webhook: 'https://discord.com/api/webhooks/1/test', kv, poster: async (_w, p) => { posts.push(p.content); return `m${posts.length}`; }, now: () => new Date(at) };
+const deps = { webhook: 'https://discord.com/api/webhooks/1/test', kv, poster: async (_w, p) => { posts.push(p.content); return `m${posts.length}`; }, now: () => new Date(at), retryMs: 0 };
 const run = async (body, token, method) => { const res = mkRes(); await inboxPing(mkReq(body, token, method), res, deps); return [res.code, res.body]; };
 
 eq('a valid payload posts once', await run(one), [200, { ok: true, posted: true }]);
@@ -63,6 +63,24 @@ const noHook = mkRes();
 await inboxPing(mkReq({ ...one, count: 7 }), noHook, { ...deps, webhook: null, kv: { ...kv, incr: async () => 1 } });
 eq('no private webhook: says so, posts nothing', noHook.body, { ok: false, reason: 'no private webhook' });
 eq('nothing in a reply carries the token or the webhook', JSON.stringify([store]).includes('tok-inbox') || JSON.stringify([store]).includes('webhooks'), false);
+
+
+// ── a failed ping, said in the channel (29 Dec 2026) ──
+{
+  const fstore = {};
+  const fkv = { configured: () => true, get: async (k) => fstore[k] ?? null, setEx: async (k, v) => { fstore[k] = v; return true; }, incr: async () => 1 };
+  const fposts = [];
+  const fdeps = { ...deps, kv: fkv, poster: async (_w, p) => { fposts.push(p.content); return 'm'; } };
+  const go = async (body) => { const res = mkRes(); await inboxPing(mkReq(body), res, fdeps); return [res.code, res.body]; };
+  eq('a failure report posts a fixed line with the reason and the inbox link', [await go({ failed: { reason: 'leak guard @everyone https://x.y', http: 422 } }), fposts[0]],
+    [[200, { ok: true, posted: true }], `⚠️ Relay Inbox ping failed (HTTP 422): leak guard\nCheck the inbox directly: ${INBOX_URL}`]);
+  eq('the same failure again within 3 h is skipped', (await go({ failed: { reason: 'leak guard', http: 422 } }))[1], { ok: true, skipped: 'duplicate' });
+  eq('a reason that reads as position data is refused', (await go({ failed: { reason: 'Sell 8 contracts', http: 500 } }))[0], 422);
+  let tries = 0;
+  const flaky = { ...deps, kv: fkv, poster: async () => (++tries === 1 ? null : 'm2') };
+  const res = mkRes(); await inboxPing(mkReq({ ...one, count: 5 }), res, flaky);
+  eq('Discord refusing once: the route retries and posts', [res.body, tries], [{ ok: true, posted: true }, 2]);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
