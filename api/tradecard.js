@@ -41,7 +41,6 @@ import { bookRpc, bookView, bookTokenMatches, bookRateBucket, ipHashOf, bookSecr
 import { signalBoardPayload } from '../lib/signalBoardFeed.js';
 import { mergeDeskPush, deskRulesView } from '../lib/deskRuleEdits.js';
 import { DESK_RULES_KEY, DESK_CHECKS_KEY, runChecks, newHits, deskAlertCard, checksView, periodEnds, isRatioSymbol, quoteRatio, closedTodayIds } from '../lib/deskRules.js';
-import { UW_NAMES_KEY, usTickerOf, flowLineShort } from '../lib/uw.js';
 import { TC_TODAY_KEY } from '../lib/sameDayFills.js';
 import { tvDaily } from '../lib/tradingview.js';
 import { tvFutureSymbol } from '../lib/futuresQuote.js';
@@ -764,16 +763,9 @@ export async function deskRulesCheck({ origin, now = new Date(), quote = tvDaily
   // rules fired while it was open (lib/journalBook.js recordRuleHits).
   await recordRuleHits(checks).catch(() => null);
   const hits = newHits(prev, checks);
-  // Step 12: the 16:12 flow pull's rows (lib/routes/flow.js namesOut), today's only. A name is its
-  // rule's US ticker, else the first word of the Desk name when that is a ticker.
-  const flowDay = await kvGetJson(UW_NAMES_KEY).catch(() => null);
-  const flowRows = flowDay?.day === today ? new Map((flowDay.rows || []).map(r => [r.ticker, r])) : null;
-  const flowFor = flowRows ? (x) => {
-    const word = /^[A-Z]{1,5}\b/.exec(String(x.name || ''))?.[0];
-    const t = usTickerOf(x.rule.symbol) || word;
-    return t && flowRows.has(t) ? flowLineShort(flowRows.get(t)) : null;
-  } : null;
-  const card = deskAlertCard(hits, { today, now: now.toISOString(), flowFor });
+  // No flow lines on this card (Stu, 29 Dec 2026: alert noise review): the 16:12 "flow on your names"
+  // card already posts them to the same channel eight minutes earlier.
+  const card = deskAlertCard(hits, { today, now: now.toISOString() });
   let posted = false;
   if (card) {
     // One message, one log line per rule it carries (lib/alerts.js).
