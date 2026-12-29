@@ -3,12 +3,14 @@
 // dvcap's journal, the master record: day trades, swings, holds, hedges, with plan, R and Stu's
 // lesson, tags and copy ticks, editable here (/api/flex-sync?book2=journal, ?book2=note). Money is
 // USD (pnlUsd); a trade's own currency is shown beside it when it is not USD. Private.
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ResponsiveContainer, LineChart, Line, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from "recharts";
 import { C, alpha } from "./theme.js";
 import { Card, SLabel, Explainer } from "./ui.jsx";
 import { PerformancePanel } from "./PerformancePanel.jsx";
 import { CURRENCIES } from "../lib/fxrates.js";
 import { RECORD_START, RECORD_LABEL } from "../lib/record.js";
+import { dayTradeView } from "../lib/dayTradeView.js";
 
 const LBL = { fontSize: 10.5, fontWeight: 800, color: C.lbl, textTransform: "uppercase", letterSpacing: 0.4 };
 const BTN = { fontSize: 12, fontWeight: 700, padding: "5px 10px", borderRadius: 8, cursor: "pointer", border: "1.5px solid " + C.bdr, background: "transparent", color: C.text };
@@ -93,11 +95,12 @@ function NoteEditor({ e, onSaved }) {
   );
 }
 
-function JournalPanel() {
+function JournalPanel({ lockKind = null }) {
   const [period, setPeriod] = useState("30");
   const [month, setMonth] = useState(null);
   const [custom, setCustom] = useState({ from: RECORD_START, to: nyToday() });
-  const [kind, setKind] = useState(null);
+  const [kindPick, setKind] = useState(null);
+  const kind = lockKind || kindPick;
   const [scope, setScope] = useState("all");
   const [res, setRes] = useState({ d: null, err: null });
   const [loading, setLoading] = useState(true);
@@ -136,9 +139,11 @@ function JournalPanel() {
             <input id="j-to" type="date" value={custom.to} min={RECORD_START} max={today} onChange={e => { setLoading(true); setCustom(c => ({ ...c, to: e.target.value })); }} style={{ ...IN, width: "auto", marginTop: 0 }} />
           </span>
         )}
-        <span style={{ width: 10 }} />
-        <button style={pill(!kind)} onClick={() => choose(setKind)(null)}>All kinds</button>
-        {Object.entries(KIND_LABEL).map(([k, l]) => <button key={k} id={`j-kind-${k}`} style={pill(kind === k)} onClick={() => choose(setKind)(k)}>{l}</button>)}
+        {!lockKind && <>
+          <span style={{ width: 10 }} />
+          <button style={pill(!kind)} onClick={() => choose(setKind)(null)}>All kinds</button>
+          {Object.entries(KIND_LABEL).map(([k, l]) => <button key={k} id={`j-kind-${k}`} style={pill(kind === k)} onClick={() => choose(setKind)(k)}>{l}</button>)}
+        </>}
         <select value={scope} onChange={e => choose(setScope)(e.target.value)} style={{ ...IN, width: "auto", marginTop: 0, marginLeft: "auto" }}>
           <option value="all">Own and copy</option><option value="own">Own only</option><option value="copy">Copy only</option>
         </select>
@@ -213,13 +218,115 @@ function JournalPanel() {
   );
 }
 
+// DAY TRADING, ITS OWN VIEW (29 Dec 2026): the journal's day trades since the record start, in USD
+// (lib/dayTradeView.js): headline figures, the P&L curve and its drawdown, month by month.
+const kTick = (x) => (x === 0 ? "$0" : `${x < 0 ? "−" : ""}$${Math.abs(Math.round(x / 1000))}k`);
+const pctOr = (x) => (x == null ? "—" : `${Math.round(x * 100)}%`);
+const rOf = (x, d = 2) => (x == null ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(d)}R`);
+function DayTradePanel() {
+  const [res, setRes] = useState({ d: null, err: null });
+  useEffect(() => {
+    let off = false;
+    fetchJournal({ range: [RECORD_START, nyToday()], kind: "day", scope: "all" }).then(r => { if (!off) setRes(r); });
+    return () => { off = true; };
+  }, []);
+  const v = useMemo(() => (res.d ? dayTradeView(res.d.entries || [], { from: RECORD_START, today: nyToday() }) : null), [res.d]);
+  const title = `Day trading · USD, since ${RECORD_LABEL}`;
+  if (res.err) return <Card><SLabel>{title}</SLabel><div style={{ fontSize: 13, color: C.amber }}>{res.err}</div></Card>;
+  if (!v) return <Card><SLabel>{title}</SLabel><div style={{ fontSize: 13, color: C.muted }}>Loading the day trades…</div></Card>;
+  const t = v.total, m = v.month, dd = v.drawdown;
+  const th = { ...LBL, textAlign: "right", padding: "4px 10px 4px 0", whiteSpace: "nowrap" };
+  const td = { textAlign: "right", fontSize: 12.5, padding: "5px 10px 5px 0", fontVariantNumeric: "tabular-nums", borderTop: "1px solid " + C.bdr, whiteSpace: "nowrap" };
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
+      <Card>
+        <SLabel>{title}</SLabel>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 14, marginBottom: 12 }}>
+          <Tile label="Net P&L" value={usd(t.net)} col={tone(t.net)} sub={`${t.n} trades · ${t.days} days`} />
+          <Tile label={`This month${m ? ` · ${m.month}` : ""}`} value={m ? usd(m.net) : "—"} col={tone(m?.net)} sub={m ? `${m.n} trades · ${pctOr(m.winRate)} won` : "no day trades yet"} />
+          <Tile label="Win rate" value={pctOr(t.winRate)} sub={`${t.won} won · ${t.lost} lost`} />
+          <Tile label="Avg win / loss" value={`${usd(t.avgWin)} / ${usd(t.avgLoss)}`} sub={`profit factor ${t.pf ?? "—"}`} />
+          <Tile label="R" value={t.avgR == null ? "—" : `${rOf(t.avgR)} avg`} col={tone(t.avgR)} sub={t.totalR == null ? "" : `${rOf(t.totalR, 1)} total`} />
+          <Tile label="Max drawdown" value={usd(dd.max)} col={dd.max ? C.red : undefined} sub={dd.from ? `${dd.from} → ${dd.to}` : "none"} />
+        </div>
+        <Explainer rows={[
+          ["Per day", `${usd(t.perDay)} avg · ${t.greenDays} of ${t.days} days green · best ${usd(t.bestDay)} · worst ${usd(t.worstDay)}`],
+          ["Now", `${dd.now ? `${usd(dd.now)} below the peak of ${usd(dd.peak)}` : "at the peak"} · ${v.streak ? `${Math.abs(v.streak)} ${v.streak > 0 ? "green" : "red"} day${Math.abs(v.streak) === 1 ? "" : "s"} in a row` : "no streak"}`],
+          ["Counts", "closed day trades in the journal (opened and shut the same day), by New York close date, in USD"],
+          ["Not in it", "holds, swings, hedges, income, interest and fees outside the trades: those are in Whole account"],
+          ...(v.unconverted ? [["Left out", `${v.unconverted} day trade${v.unconverted === 1 ? "" : "s"} with no USD rate`, C.amber]] : []),
+        ]} />
+      </Card>
+      {v.curve.length > 1 && (
+        <Card>
+          <SLabel>Cumulative P&amp;L, USD · day trades</SLabel>
+          <div style={{ height: 220 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={v.curve} margin={{ left: 0, right: 12, top: 6, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={C.bdr} />
+                <XAxis dataKey="date" tick={{ fontSize: 10, fill: C.lbl }} minTickGap={40} />
+                <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={56} tickFormatter={kTick} />
+                <ReferenceLine y={0} stroke={C.muted} />
+                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid " + C.bdr }} formatter={(x, k) => [usd(x), k === "cum" ? "Cumulative" : "Day"]} />
+                <Line type="monotone" dataKey="cum" stroke={C.blue} dot={false} strokeWidth={2} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+          <div style={{ height: 80, marginTop: 6 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={v.curve} margin={{ left: 0, right: 12, top: 0, bottom: 0 }}>
+                <XAxis dataKey="date" hide />
+                <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={56} domain={["auto", 0]} tickFormatter={kTick} />
+                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid " + C.bdr }} formatter={(x) => [usd(x), "Below the peak"]} />
+                <Area type="monotone" dataKey="dd" stroke={C.red} fill={alpha(C.red, 0x22)} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+      )}
+      {v.months.length > 0 && (
+        <Card>
+          <SLabel>By month · day trades, USD</SLabel>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ borderCollapse: "collapse", width: "100%" }}>
+              <thead><tr><th style={{ ...th, textAlign: "left" }}>Month</th><th style={th}>Net</th><th style={th}>Trades</th><th style={th}>Won</th><th style={th}>Avg win</th><th style={th}>Avg loss</th><th style={th}>PF</th><th style={th}>R</th><th style={th}>Green days</th><th style={th}>Best day</th><th style={th}>Worst day</th></tr></thead>
+              <tbody>{[...v.months].reverse().map(r => (
+                <tr key={r.month}>
+                  <td style={{ ...td, textAlign: "left", fontWeight: 800 }}>{r.month}</td>
+                  <td style={{ ...td, color: tone(r.net), fontWeight: 700 }}>{usd(r.net)}</td>
+                  <td style={td}>{r.n}</td>
+                  <td style={td}>{pctOr(r.winRate)}</td>
+                  <td style={{ ...td, color: C.green }}>{usd(r.avgWin)}</td>
+                  <td style={{ ...td, color: C.red }}>{usd(r.avgLoss)}</td>
+                  <td style={td}>{r.pf ?? "—"}</td>
+                  <td style={{ ...td, color: tone(r.totalR) }}>{r.totalR == null ? "—" : rOf(r.totalR, 1)}</td>
+                  <td style={td}>{r.greenDays} / {r.days}</td>
+                  <td style={{ ...td, color: tone(r.bestDay) }}>{usd(r.bestDay)}</td>
+                  <td style={{ ...td, color: tone(r.worstDay) }}>{usd(r.worstDay)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+const VIEWS = [["account", "Whole account"], ["day", "Day trading"]];
 export function ResultsView() {
+  const [view, setView] = useState(() => { try { return localStorage.getItem("dvcap:results:view") === "day" ? "day" : "account"; } catch { return "account"; } });
+  const pick = (k) => { setView(k); try { localStorage.setItem("dvcap:results:view", k); } catch { /* private window */ } };
+  const pill = (on) => ({ fontSize: 13, fontWeight: 800, padding: "7px 14px", borderRadius: 999, cursor: "pointer", border: "1.5px solid " + C.bdr, background: on ? C.text : "transparent", color: on ? C.surf : C.text });
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
-      <PerformancePanel />
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {VIEWS.map(([k, l]) => <button key={k} id={`results-${k}`} style={pill(view === k)} onClick={() => pick(k)}>{l}</button>)}
+      </div>
+      {view === "day" ? <DayTradePanel /> : <PerformancePanel />}
       <div>
-        <SLabel style={{ marginBottom: 6 }}>Every closed trade · dvcap's journal, the record</SLabel>
-        <JournalPanel />
+        <SLabel style={{ marginBottom: 6 }}>{view === "day" ? "Every closed day trade · dvcap's journal" : "Every closed trade · dvcap's journal, the record"}</SLabel>
+        <JournalPanel key={view} lockKind={view === "day" ? "day" : null} />
       </div>
     </div>
   );

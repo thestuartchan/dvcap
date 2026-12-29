@@ -172,7 +172,6 @@ import { uwHistoryRoute } from '../lib/uwHistory.js';
 import { headlinesRoute } from '../lib/weekendHeadlines.js';
 import { journalOrdersFromFlex } from '../lib/dayTradeJournal.js';
 import { buildFromStatement, keepTodayOrders, readTradeJournal, putNote } from '../lib/journalBook.js';
-import { RECORD_START, activitySplit } from '../lib/record.js';
 import { readJournal } from '../lib/journalStore.js';
 import { kvSetNxEx } from '../lib/kv.js';
 import HOLIDAYS from '../data/holidays.json' with { type: 'json' };
@@ -907,11 +906,7 @@ export default async function handler(req, res) {
   if (perfQ === '1' || perfQ === 'backfill') {
     res.setHeader('Cache-Control', 'private, no-store');
     try {
-      if (perfQ === '1') {
-        // Day trading vs everything else (lib/record.js activitySplit): the journal's day trades since the record start.
-        const [p, j] = await Promise.all([performancePayload(), readTradeJournal({ from: RECORD_START, kind: 'day' }).catch(() => null)]);
-        return res.status(200).json(p?.ok ? { ...p, activity: j?.ok ? activitySplit(p.months, j.entries) : null } : p);
-      }
+      if (perfQ === '1') return res.status(200).json(await performancePayload());
       if (!flexConfigured()) return res.status(200).json({ ok: false, why: 'IBKR_FLEX_TOKEN / IBKR_FLEX_QUERY_ID not set' });
       const { token } = flexEnv(), queryId = perfQueryId();
       // One IBKR request a run (the function's time limit): the NAV history first, then the sleeves'
