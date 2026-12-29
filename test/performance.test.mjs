@@ -2,6 +2,7 @@
 // lib/performanceStore.js). Synthetic NAVs and made-up figures only.
 import { parseNavRows, parseCashFlows, dailyReturns, chain, benchReturns, xirr, maxDrawdown, performance, perfSummary, quality } from '../lib/performance.js';
 import { mergeStatement, nextBackfill, monthAudit } from '../lib/performanceStore.js';
+import { fromRecord } from '../lib/record.js';
 
 let pass = 0, fail = 0;
 const eq = (n, g, w) => { const a = JSON.stringify(g), b = JSON.stringify(w);
@@ -165,6 +166,17 @@ const near = (n, g, w, tol = 1e-9) => eq(`${n} (${g} ≈ ${w})`, g != null && Ma
   const nav = [{ date: '2026-11-30', total: 1000 }, { date: '2026-12-01', total: 1100 }];
   const p = { ok: true, months: [{ month: '2026-12', book: 0, flows: 100 }], daily: [{ date: '2026-12-01', r: 0, flow: 100 }] };
   eq('three returns agreeing silence a money-field mismatch', monthAudit(p, { nav, mtm: { months: { '2026-12': { cin: { twr: 0, flows: 0 } } } } })[0].flags, []);
+}
+
+{
+  // The record start (lib/record.js): made-up NAV.
+  const nav = [{ date: '2026-05-28', total: 100 }, { date: '2026-05-29', total: 101 }, { date: '2026-06-01', total: 102 }, { date: '2026-06-02', total: 103 }];
+  const flows = [{ date: '2026-05-10', amount: 5 }, { date: '2026-05-29', amount: 1 }, { date: '2026-06-02', amount: 2 }];
+  const r = fromRecord(nav, flows, '2026-06-01');
+  eq('record: the last NAV day before the start opens it; flows after that base only', [r.nav.map(d => d.date), r.flows.map(f => f.date), r.base], [['2026-05-29', '2026-06-01', '2026-06-02'], ['2026-06-02'], '2026-05-29']);
+  const p = performance({ nav: r.nav, flows: r.flows });
+  eq('record: returns and the month table start on the record day', [p.daily[0].date, p.months.map(m => m.month)], ['2026-06-01', ['2026-06']]);
+  eq('record: no history before the start: it opens on its first day', fromRecord(nav.slice(2), [], '2026-06-01').nav.length, 2);
 }
 
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);

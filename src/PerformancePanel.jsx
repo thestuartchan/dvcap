@@ -37,6 +37,7 @@ export function PerformancePanel() {
   const q = d.quality || {};
   const qualityGrid = (
     <Explainer rows={[
+        ["Record", `from ${d.recordStart || "the start"}${d.recordBase ? ` (opening NAV ${d.recordBase})` : ""} · before it the account was a dormant holding account: kept, not counted`],
         ["History", q.first ? `${q.first} → ${q.last} · ${q.days} NAV day${q.days === 1 ? "" : "s"}` : "none yet"],
         ["Gaps", q.missingDays ? `${q.missingDays} business day${q.missingDays === 1 ? "" : "s"} with no NAV row (latest ${q.missingSample?.join(", ")})` : "none"],
         ["Flows", `${q.flows ?? 0} deposit/withdrawal${q.flows === 1 ? "" : "s"} recorded${q.cashSection === false ? " · Cash Transactions section missing" : ""}${q.transfersSection === false ? " · Transfers section missing: money moved between accounts reads as return" : ""}`],
