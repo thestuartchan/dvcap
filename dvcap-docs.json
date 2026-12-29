@@ -1,85 +1,85 @@
 {
-  "at": "2026-12-28T23:10:17.714Z",
+  "at": "2026-12-29T23:10:17.448Z",
   "docs": {
     "kofia": {
       "_README": "Korea manual-entry store (KOFIA margin loans / deposits / CMA / KOSPI / KR 3Y yields + CSOP 7709 units). Written by api/korea-save.js (dashboard paste → GitHub commit); read server-side by the Pre-Read and dashboard. `latest` = current value per field (raw units: 백만원 for currency, % for yields, points for KOSPI, integer for 7709 units) + its own asOf. `history` = append-only snapshots for the trend view. Do not hand-edit unless fixing a bad save.",
       "latest": {
         "units7709": {
-          "value": 1117000000,
-          "asOf": "2026-12-24",
-          "delta": 1000000
+          "value": 1118500000,
+          "asOf": "2026-12-28",
+          "delta": 1500000
         },
         "kospi": {
-          "value": 5139.09,
+          "value": 5238.44,
           "unit": "P",
-          "asOf": "2026-12-28",
-          "delta": -107.34,
-          "pct": -2.05
+          "asOf": "2026-12-29",
+          "delta": 99.35,
+          "pct": 1.93
         },
         "deposits": {
-          "value": 85756973,
+          "value": 87151213,
           "unit": "백만원",
-          "asOf": "2026-12-24",
-          "delta": -2298438,
-          "pct": -2.61
+          "asOf": "2026-12-28",
+          "delta": 1394240,
+          "pct": 1.63
         },
         "marginLoans": {
-          "value": 26286498,
+          "value": 26292314,
           "unit": "백만원",
-          "asOf": "2026-12-24",
-          "delta": 249324,
-          "pct": 0.96
+          "asOf": "2026-12-28",
+          "delta": 5816,
+          "pct": 0.02
         },
         "cma": {
-          "value": 103557601,
+          "value": 103333953,
           "unit": "백만원",
-          "asOf": "2026-12-24",
-          "delta": 377184,
-          "pct": 0.37
+          "asOf": "2026-12-28",
+          "delta": -223648,
+          "pct": -0.22
         },
         "kr3yGovt": {
-          "value": 3.47,
+          "value": 3.511,
           "unit": "%",
-          "asOf": "2026-12-28",
-          "delta": 0.014,
-          "pct": 0.41
+          "asOf": "2026-12-29",
+          "delta": 0.041,
+          "pct": 1.18
         },
         "kr3yCorp": {
-          "value": 4.139,
+          "value": 4.169,
           "unit": "%",
-          "asOf": "2026-12-28",
-          "delta": -0.004,
-          "pct": -0.1
+          "asOf": "2026-12-29",
+          "delta": 0.03,
+          "pct": 0.72
         },
         "instNet": {
-          "value": 1804,
+          "value": -88,
           "unit": "십억원",
-          "asOf": "2026-12-28"
+          "asOf": "2026-12-29"
         },
         "foreignNet": {
-          "value": 530,
+          "value": -418,
           "unit": "십억원",
-          "asOf": "2026-12-28"
+          "asOf": "2026-12-29"
         },
         "retailNet": {
-          "value": -2285,
+          "value": 524,
           "unit": "십억원",
-          "asOf": "2026-12-28"
+          "asOf": "2026-12-29"
         },
         "foreignNetKq": {
-          "value": 186,
+          "value": 170,
           "unit": "십억원",
-          "asOf": "2026-12-28"
+          "asOf": "2026-12-29"
         },
         "instNetKq": {
-          "value": 213,
+          "value": 53,
           "unit": "십억원",
-          "asOf": "2026-12-28"
+          "asOf": "2026-12-29"
         },
         "retailNetKq": {
-          "value": -427,
+          "value": -178,
           "unit": "십억원",
-          "asOf": "2026-12-28"
+          "asOf": "2026-12-29"
         }
       },
       "history": [
@@ -7262,6 +7262,116 @@
             "value": 1117000000,
             "asOf": "2026-12-24"
           }
+        },
+        {
+          "savedAt": "2026-12-29T07:10:17.571Z",
+          "kospi": {
+            "value": 5139.09,
+            "asOf": "2026-12-28"
+          },
+          "deposits": {
+            "value": 87151213,
+            "asOf": "2026-12-28"
+          },
+          "marginLoans": {
+            "value": 26292314,
+            "asOf": "2026-12-28"
+          },
+          "cma": {
+            "value": 103333953,
+            "asOf": "2026-12-28"
+          },
+          "kr3yGovt": {
+            "value": 3.506,
+            "asOf": "2026-12-29"
+          },
+          "kr3yCorp": {
+            "value": 4.152,
+            "asOf": "2026-12-29"
+          },
+          "foreignNet": {
+            "value": -411,
+            "asOf": "2026-12-29"
+          },
+          "instNet": {
+            "value": -90,
+            "asOf": "2026-12-29"
+          },
+          "retailNet": {
+            "value": 519,
+            "asOf": "2026-12-29"
+          },
+          "foreignNetKq": {
+            "value": 174,
+            "asOf": "2026-12-29"
+          },
+          "instNetKq": {
+            "value": 45,
+            "asOf": "2026-12-29"
+          },
+          "retailNetKq": {
+            "value": -192,
+            "asOf": "2026-12-29"
+          },
+          "units7709": {
+            "value": 1118500000,
+            "asOf": "2026-12-28"
+          }
+        },
+        {
+          "savedAt": "2026-12-29T11:10:17.746Z",
+          "kospi": {
+            "value": 5238.44,
+            "asOf": "2026-12-29"
+          },
+          "deposits": {
+            "value": 87151213,
+            "asOf": "2026-12-28"
+          },
+          "marginLoans": {
+            "value": 26292314,
+            "asOf": "2026-12-28"
+          },
+          "cma": {
+            "value": 103333953,
+            "asOf": "2026-12-28"
+          },
+          "kr3yGovt": {
+            "value": 3.511,
+            "asOf": "2026-12-29"
+          },
+          "kr3yCorp": {
+            "value": 4.169,
+            "asOf": "2026-12-29"
+          },
+          "foreignNet": {
+            "value": -418,
+            "asOf": "2026-12-29"
+          },
+          "instNet": {
+            "value": -88,
+            "asOf": "2026-12-29"
+          },
+          "retailNet": {
+            "value": 524,
+            "asOf": "2026-12-29"
+          },
+          "foreignNetKq": {
+            "value": 170,
+            "asOf": "2026-12-29"
+          },
+          "instNetKq": {
+            "value": 53,
+            "asOf": "2026-12-29"
+          },
+          "retailNetKq": {
+            "value": -178,
+            "asOf": "2026-12-29"
+          },
+          "units7709": {
+            "value": 1118500000,
+            "asOf": "2026-12-28"
+          }
         }
       ],
       "series": {
@@ -7825,6 +7935,13 @@
             "unit": "백만원",
             "delta": 249324,
             "pct": 0.96
+          },
+          {
+            "date": "2026-12-28",
+            "value": 26292314,
+            "unit": "백만원",
+            "delta": 5816,
+            "pct": 0.02
           }
         ],
         "deposits": [
@@ -8387,6 +8504,13 @@
             "unit": "백만원",
             "delta": -2298438,
             "pct": -2.61
+          },
+          {
+            "date": "2026-12-28",
+            "value": 87151213,
+            "unit": "백만원",
+            "delta": 1394240,
+            "pct": 1.63
           }
         ],
         "cma": [
@@ -8949,6 +9073,13 @@
             "unit": "백만원",
             "delta": 377184,
             "pct": 0.37
+          },
+          {
+            "date": "2026-12-28",
+            "value": 103333953,
+            "unit": "백만원",
+            "delta": -223648,
+            "pct": -0.22
           }
         ],
         "kospi": [
@@ -9518,6 +9649,13 @@
             "unit": "P",
             "delta": -107.34,
             "pct": -2.05
+          },
+          {
+            "date": "2026-12-29",
+            "value": 5238.44,
+            "unit": "P",
+            "delta": 99.35,
+            "pct": 1.93
           }
         ],
         "kr3yGovt": [
@@ -10080,6 +10218,13 @@
             "unit": "%",
             "delta": 0.014,
             "pct": 0.41
+          },
+          {
+            "date": "2026-12-29",
+            "value": 3.511,
+            "unit": "%",
+            "delta": 0.041,
+            "pct": 1.18
           }
         ],
         "kr3yCorp": [
@@ -10642,6 +10787,13 @@
             "unit": "%",
             "delta": -0.004,
             "pct": -0.1
+          },
+          {
+            "date": "2026-12-29",
+            "value": 4.169,
+            "unit": "%",
+            "delta": 0.03,
+            "pct": 0.72
           }
         ],
         "units7709": [
@@ -11190,6 +11342,13 @@
             "unit": "units",
             "delta": 1000000,
             "pct": 0.09
+          },
+          {
+            "date": "2026-12-28",
+            "value": 1118500000,
+            "unit": "units",
+            "delta": 1500000,
+            "pct": 0.13
           }
         ],
         "foreignNet": [
@@ -11896,6 +12055,13 @@
           {
             "date": "2026-12-28",
             "value": 530,
+            "unit": "십억원",
+            "delta": null,
+            "pct": null
+          },
+          {
+            "date": "2026-12-29",
+            "value": -418,
             "unit": "십억원",
             "delta": null,
             "pct": null
@@ -12608,6 +12774,13 @@
             "unit": "십억원",
             "delta": null,
             "pct": null
+          },
+          {
+            "date": "2026-12-29",
+            "value": -88,
+            "unit": "십억원",
+            "delta": null,
+            "pct": null
           }
         ],
         "retailNet": [
@@ -13303,6 +13476,13 @@
             "unit": "십억원",
             "delta": null,
             "pct": null
+          },
+          {
+            "date": "2026-12-29",
+            "value": 524,
+            "unit": "십억원",
+            "delta": null,
+            "pct": null
           }
         ],
         "foreignNetKq": [
@@ -13722,6 +13902,13 @@
           {
             "date": "2026-12-28",
             "value": 186,
+            "unit": "십억원",
+            "delta": null,
+            "pct": null
+          },
+          {
+            "date": "2026-12-29",
+            "value": 170,
             "unit": "십억원",
             "delta": null,
             "pct": null
@@ -14147,6 +14334,13 @@
             "unit": "십억원",
             "delta": null,
             "pct": null
+          },
+          {
+            "date": "2026-12-29",
+            "value": 53,
+            "unit": "십억원",
+            "delta": null,
+            "pct": null
           }
         ],
         "retailNetKq": [
@@ -14569,11 +14763,18 @@
             "unit": "십억원",
             "delta": null,
             "pct": null
+          },
+          {
+            "date": "2026-12-29",
+            "value": -178,
+            "unit": "십억원",
+            "delta": null,
+            "pct": null
           }
         ]
       },
       "lastFetch": {
-        "at": "2026-12-28T11:10:17.525Z",
+        "at": "2026-12-29T11:10:17.746Z",
         "by": "schedule",
         "ok": true,
         "changed": true,
@@ -14583,10 +14784,10 @@
           "csop": "nothing new"
         },
         "report": [
-          "KOFIA: kospi 2026-12-28, deposits 2026-12-24, marginLoans 2026-12-24, cma 2026-12-24, kr3yGovt 2026-12-28, kr3yCorp 2026-12-28",
-          "KRX KOSPI: 2026-12-28 foreign 530 · inst 1804 · retail -2285 (십억원)",
-          "KRX KOSDAQ: 2026-12-28 foreign 186 · inst 213 · retail -427 (십억원)",
-          "CSOP 7709: 2026-12-24 1117.0M units (+1.0M)"
+          "KOFIA: kospi 2026-12-29, deposits 2026-12-28, marginLoans 2026-12-28, cma 2026-12-28, kr3yGovt 2026-12-29, kr3yCorp 2026-12-29",
+          "KRX KOSPI: 2026-12-29 foreign -418 · inst -88 · retail 524 (십억원)",
+          "KRX KOSDAQ: 2026-12-29 foreign 170 · inst 53 · retail -178 (십억원)",
+          "CSOP 7709: 2026-12-28 1118.5M units (+1.5M)"
         ]
       }
     },
@@ -15012,7 +15213,7 @@
           "hyg_qqq_divergence": 0.65,
           "oas_actual_chg": 0.09,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.612Z"
         },
         {
           "date": "2026-09-29",
@@ -15020,7 +15221,7 @@
           "hyg_qqq_divergence": 0.66,
           "oas_actual_chg": 0.06,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.625Z"
         },
         {
           "date": "2026-09-30",
@@ -15028,7 +15229,7 @@
           "hyg_qqq_divergence": -0.42,
           "oas_actual_chg": 0.04,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.625Z"
         },
         {
           "date": "2026-10-01",
@@ -15036,7 +15237,7 @@
           "hyg_qqq_divergence": -0.44,
           "oas_actual_chg": 0.12,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.625Z"
         },
         {
           "date": "2026-10-02",
@@ -15044,7 +15245,7 @@
           "hyg_qqq_divergence": -0.71,
           "oas_actual_chg": -0.14,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.625Z"
         },
         {
           "date": "2026-10-05",
@@ -15052,7 +15253,7 @@
           "hyg_qqq_divergence": -1.01,
           "oas_actual_chg": 0.02,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-06",
@@ -15060,7 +15261,7 @@
           "hyg_qqq_divergence": -0.79,
           "oas_actual_chg": -0.09,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-07",
@@ -15068,7 +15269,7 @@
           "hyg_qqq_divergence": -0.08,
           "oas_actual_chg": 0.06,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-08",
@@ -15076,7 +15277,7 @@
           "hyg_qqq_divergence": 0.13,
           "oas_actual_chg": 0.06,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-09",
@@ -15084,7 +15285,7 @@
           "hyg_qqq_divergence": 0.13,
           "oas_actual_chg": -0.04,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-12",
@@ -15092,7 +15293,7 @@
           "hyg_qqq_divergence": 0.38,
           "oas_actual_chg": 0,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-13",
@@ -15100,7 +15301,7 @@
           "hyg_qqq_divergence": 0.78,
           "oas_actual_chg": 0.05,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-14",
@@ -15108,7 +15309,7 @@
           "hyg_qqq_divergence": 0.3,
           "oas_actual_chg": 0.09,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-15",
@@ -15116,7 +15317,7 @@
           "hyg_qqq_divergence": 1.61,
           "oas_actual_chg": -0.02,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-16",
@@ -15124,7 +15325,7 @@
           "hyg_qqq_divergence": 1.67,
           "oas_actual_chg": 0.08,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-19",
@@ -15132,7 +15333,7 @@
           "hyg_qqq_divergence": 2.15,
           "oas_actual_chg": -0.02,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-20",
@@ -15140,7 +15341,7 @@
           "hyg_qqq_divergence": -1.25,
           "oas_actual_chg": 0.04,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-21",
@@ -15148,7 +15349,7 @@
           "hyg_qqq_divergence": -0.11,
           "oas_actual_chg": -0.06,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-22",
@@ -15156,7 +15357,7 @@
           "hyg_qqq_divergence": 2.15,
           "oas_actual_chg": 0.13,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-23",
@@ -15164,7 +15365,7 @@
           "hyg_qqq_divergence": 3.23,
           "oas_actual_chg": -0.02,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-27",
@@ -15172,7 +15373,7 @@
           "hyg_qqq_divergence": 0.18,
           "oas_actual_chg": -0.12,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-28",
@@ -15180,7 +15381,7 @@
           "hyg_qqq_divergence": -0.76,
           "oas_actual_chg": -0.04,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-10-30",
@@ -15188,7 +15389,7 @@
           "hyg_qqq_divergence": -0.75,
           "oas_actual_chg": 0.18,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-02",
@@ -15196,7 +15397,7 @@
           "hyg_qqq_divergence": -0.05,
           "oas_actual_chg": -0.01,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-04",
@@ -15204,7 +15405,7 @@
           "hyg_qqq_divergence": -0.39,
           "oas_actual_chg": -0.08,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-05",
@@ -15212,7 +15413,7 @@
           "hyg_qqq_divergence": 5.04,
           "oas_actual_chg": 0.16,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-06",
@@ -15220,7 +15421,7 @@
           "hyg_qqq_divergence": 4.95,
           "oas_actual_chg": -0.06,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-09",
@@ -15228,7 +15429,7 @@
           "hyg_qqq_divergence": -1.46,
           "oas_actual_chg": -0.08,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-10",
@@ -15236,7 +15437,7 @@
           "hyg_qqq_divergence": -2.89,
           "oas_actual_chg": -0.04,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-11",
@@ -15244,7 +15445,7 @@
           "hyg_qqq_divergence": 0.28,
           "oas_actual_chg": 0,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-12",
@@ -15252,7 +15453,7 @@
           "hyg_qqq_divergence": 0.25,
           "oas_actual_chg": -0.1,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-13",
@@ -15260,7 +15461,7 @@
           "hyg_qqq_divergence": -0.16,
           "oas_actual_chg": 0.03,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-16",
@@ -15268,7 +15469,7 @@
           "hyg_qqq_divergence": 1.15,
           "oas_actual_chg": 0.11,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-17",
@@ -15276,7 +15477,7 @@
           "hyg_qqq_divergence": 2.4,
           "oas_actual_chg": 0.09,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-18",
@@ -15284,7 +15485,7 @@
           "hyg_qqq_divergence": 0.61,
           "oas_actual_chg": 0.04,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-19",
@@ -15292,7 +15493,7 @@
           "hyg_qqq_divergence": -0.16,
           "oas_actual_chg": 0.05,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.892Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-20",
@@ -15300,7 +15501,7 @@
           "hyg_qqq_divergence": 2.03,
           "oas_actual_chg": 0.24,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-23",
@@ -15308,7 +15509,7 @@
           "hyg_qqq_divergence": 5.41,
           "oas_actual_chg": -0.13,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-24",
@@ -15316,7 +15517,7 @@
           "hyg_qqq_divergence": -5.59,
           "oas_actual_chg": 0.09,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-25",
@@ -15324,7 +15525,7 @@
           "hyg_qqq_divergence": 2.37,
           "oas_actual_chg": 0.05,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-26",
@@ -15332,7 +15533,7 @@
           "hyg_qqq_divergence": 2.39,
           "oas_actual_chg": 0,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-27",
@@ -15340,7 +15541,7 @@
           "hyg_qqq_divergence": 0.77,
           "oas_actual_chg": -0.09,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-11-30",
@@ -15348,7 +15549,7 @@
           "hyg_qqq_divergence": 0.25,
           "oas_actual_chg": -0.08,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-12-01",
@@ -15356,7 +15557,7 @@
           "hyg_qqq_divergence": -0.54,
           "oas_actual_chg": -0.09,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-12-02",
@@ -15364,7 +15565,7 @@
           "hyg_qqq_divergence": -2.3,
           "oas_actual_chg": -0.03,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-12-07",
@@ -15372,7 +15573,7 @@
           "hyg_qqq_divergence": 2.67,
           "oas_actual_chg": 0.08,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-12-08",
@@ -15380,7 +15581,7 @@
           "hyg_qqq_divergence": 1.83,
           "oas_actual_chg": -0.03,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-12-10",
@@ -15388,7 +15589,7 @@
           "hyg_qqq_divergence": -1.75,
           "oas_actual_chg": 0.11,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-12-11",
@@ -15396,7 +15597,7 @@
           "hyg_qqq_divergence": -0.44,
           "oas_actual_chg": 0.04,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-12-14",
@@ -15404,7 +15605,7 @@
           "hyg_qqq_divergence": -1.04,
           "oas_actual_chg": 0.05,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-12-15",
@@ -15412,7 +15613,7 @@
           "hyg_qqq_divergence": 0.62,
           "oas_actual_chg": 0.06,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-12-16",
@@ -15420,7 +15621,7 @@
           "hyg_qqq_divergence": 0.79,
           "oas_actual_chg": -0.02,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-12-17",
@@ -15428,7 +15629,7 @@
           "hyg_qqq_divergence": 0.79,
           "oas_actual_chg": -0.18,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-12-18",
@@ -15436,7 +15637,7 @@
           "hyg_qqq_divergence": 0.56,
           "oas_actual_chg": -0.06,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-12-21",
@@ -15444,7 +15645,7 @@
           "hyg_qqq_divergence": -1.86,
           "oas_actual_chg": -0.08,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.626Z"
         },
         {
           "date": "2026-12-22",
@@ -15452,7 +15653,7 @@
           "hyg_qqq_divergence": 0.15,
           "oas_actual_chg": 0.01,
           "direction_agreed": false,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.627Z"
         },
         {
           "date": "2026-12-23",
@@ -15460,7 +15661,7 @@
           "hyg_qqq_divergence": 0.15,
           "oas_actual_chg": -0.03,
           "direction_agreed": true,
-          "loggedAt": "2026-12-27T18:09:26.893Z"
+          "loggedAt": "2026-12-29T22:19:02.627Z"
         }
       ],
       "intervention": {
@@ -28060,15 +28261,15 @@
           "inputs": {
             "weightedRecessionProb": 18,
             "cpi": 3.73251,
-            "kalshi2027": 27,
+            "kalshi2027": 28,
             "tape": null,
             "ladderSpread": null,
             "u3": 4,
             "empPop": 59.3,
-            "oas": 3.55,
-            "tenY": 5.02,
+            "oas": 3.53,
+            "tenY": 5.04,
             "twoY": 4.85,
-            "consensusAlive": 0.978,
+            "consensusAlive": 1,
             "regimeVintage": "fresh"
           },
           "axes": {
@@ -28135,28 +28336,151 @@
               "drifting": "def"
             },
             "conditions": {
-              "score": 57.8,
+              "score": 56,
               "band": "caution",
               "comps": {
-                "credit": 49,
-                "equityVol": 38,
-                "ratesVol": 47,
-                "realYield": 79,
+                "credit": 59,
+                "equityVol": 8,
+                "ratesVol": 58,
+                "realYield": 80,
                 "funding": 76,
-                "breadth": 67,
-                "dollar": 95
+                "breadth": 66,
+                "dollar": 96
               }
             },
             "policy": {
               "stance": "tightening",
-              "hikeOdds": 84,
-              "liq4w": 66
+              "hikeOdds": 82,
+              "liq4w": 27
             },
             "sizing": 0.57,
             "stage": 2
           },
           "source": "cron",
-          "loggedAt": "2026-12-28T13:49:17.951Z"
+          "loggedAt": "2026-12-28T23:19:18.744Z"
+        },
+        {
+          "date": "2026-12-29",
+          "stagflation_p": 36,
+          "reflationary_p": 29,
+          "deflationary_p": 30,
+          "inflationary_p": 5,
+          "hawkish_repricing": "INFLATIONARY_BOOM",
+          "live_regime": "stag",
+          "view_regime": "stag",
+          "pinned": false,
+          "hyg_chg": 0.22,
+          "hyg_qqq_divergence": -0.31,
+          "inputs": {
+            "weightedRecessionProb": 18,
+            "cpi": 3.73251,
+            "kalshi2027": 25,
+            "tape": {
+              "gold": "up",
+              "tlt": "down",
+              "xlu": "up",
+              "xlp": "up",
+              "spy": "up",
+              "qqq": "up",
+              "iwm": "up",
+              "btc": "up",
+              "breakevenBp": 0
+            },
+            "ladderSpread": -0.89,
+            "u3": 4,
+            "empPop": 59.3,
+            "oas": 3.55,
+            "tenY": 5.02,
+            "twoY": 4.85,
+            "consensusAlive": 0.972,
+            "regimeVintage": "fresh"
+          },
+          "axes": {
+            "growth": {
+              "state": "turning-down",
+              "lean": 1,
+              "market": {
+                "verdict": "MIXED",
+                "lean": 0,
+                "usable": 5,
+                "of": 5
+              },
+              "weekly": {
+                "verdict": "MIXED",
+                "lean": 0,
+                "usable": 4,
+                "of": 4
+              },
+              "monthly": {
+                "verdict": "EXPANDING",
+                "lean": 1,
+                "usable": 4,
+                "of": 4
+              }
+            },
+            "inflation": {
+              "state": "turning-cool",
+              "lean": 1,
+              "market": {
+                "verdict": "BETWEEN",
+                "lean": 0,
+                "usable": 3,
+                "of": 3
+              },
+              "nowcast": {
+                "verdict": "HOT",
+                "lean": 1,
+                "usable": 2,
+                "of": 2
+              },
+              "printed": {
+                "verdict": "HOT",
+                "lean": 1,
+                "usable": 3,
+                "of": 3
+              }
+            },
+            "quadrant": null,
+            "quadrantRead": "between regimes — growth flat, inflation hot and cooling"
+          },
+          "state": {
+            "regime": {
+              "id": "inf",
+              "probs": {
+                "ref": 13,
+                "inf": 42,
+                "stag": 35,
+                "def": 10
+              },
+              "g": 0.04,
+              "gDrift": -0.25,
+              "i": 0.28,
+              "iDrift": -0.67,
+              "drifting": "def"
+            },
+            "conditions": {
+              "score": 56.8,
+              "band": "caution",
+              "comps": {
+                "credit": 59,
+                "equityVol": 12,
+                "ratesVol": 58,
+                "realYield": 80,
+                "funding": 84,
+                "breadth": 62,
+                "dollar": 88
+              }
+            },
+            "policy": {
+              "stance": "tightening",
+              "hikeOdds": 86,
+              "liq4w": 27
+            },
+            "sizing": 0.57,
+            "stage": 2
+          },
+          "source": "client+cron",
+          "loggedAt": "2026-12-29T14:41:14.828Z"
         }
       ]
     },
@@ -34397,10 +34721,10 @@
           "fwd": {
             "QQQ_1": 0.01,
             "QQQ_3": -0.09,
-            "QQQ_5": null,
+            "QQQ_5": 0.11,
             "SOXX_1": -0.82,
             "SOXX_3": -3.77,
-            "SOXX_5": null
+            "SOXX_5": -4.12
           },
           "realised": {
             "QQQ": {
@@ -34989,6 +35313,155 @@
           "plans": {
             "verdict": "check",
             "p": 0.32
+          },
+          "fwd": {
+            "QQQ_1": -0.32,
+            "QQQ_3": null,
+            "QQQ_5": null,
+            "SOXX_1": 0.6,
+            "SOXX_3": null,
+            "SOXX_5": null
+          },
+          "realised": {
+            "QQQ": {
+              "date": "2026-12-28",
+              "r": 0.84
+            },
+            "SPY": {
+              "date": "2026-12-28",
+              "r": 0.63
+            }
+          }
+        },
+        {
+          "date": "2026-12-29",
+          "at": "2026-12-29T12:50:17.602Z",
+          "as_of": "2026-12-28",
+          "target": "2026-12-29",
+          "rows": {
+            "hyg_lqd": {
+              "v": 0.602,
+              "s": "on"
+            },
+            "hy_oas": {
+              "v": -18,
+              "s": "on"
+            },
+            "ust10y": {
+              "v": 5.7,
+              "s": "neutral"
+            },
+            "move": {
+              "v": 63,
+              "s": "neutral"
+            },
+            "brent_box": {
+              "v": 38.6,
+              "s": "neutral"
+            },
+            "cushion": {
+              "v": 40.476,
+              "s": "neutral"
+            },
+            "vix_rv": {
+              "v": 0.781,
+              "s": "off"
+            },
+            "vix9d_vix": {
+              "v": null,
+              "s": null
+            },
+            "skew": {
+              "v": 93.056,
+              "s": "off"
+            },
+            "put_call": {
+              "v": 32,
+              "s": "neutral"
+            },
+            "opex": {
+              "v": 12,
+              "s": "neutral"
+            },
+            "buyback_blackout": {
+              "v": 54.5,
+              "s": "neutral"
+            },
+            "month_end_rebalance": {
+              "v": 1.266,
+              "s": "neutral"
+            },
+            "rsp_qqq": {
+              "v": -4.368,
+              "s": "off"
+            },
+            "breadth": {
+              "v": -1.7,
+              "s": "off"
+            },
+            "igv_smh": {
+              "v": 4.054,
+              "s": "off"
+            },
+            "soxx_ma": {
+              "v": 1,
+              "s": "off"
+            },
+            "qqq_ma": {
+              "v": 2,
+              "s": "neutral"
+            },
+            "kospi": {
+              "v": 1.933,
+              "s": "on"
+            },
+            "btc_ma": {
+              "v": 1,
+              "s": "off"
+            },
+            "btc_qqq": {
+              "v": -21.545,
+              "s": "off"
+            },
+            "eth_btc": {
+              "v": 6.995,
+              "s": "on"
+            },
+            "btc_dd": {
+              "v": -50.144,
+              "s": "off"
+            },
+            "ai_narrative": {
+              "v": null,
+              "s": null
+            }
+          },
+          "clusters": {
+            "macro": "on",
+            "dealers": "off",
+            "tape": "off",
+            "narrative": null
+          },
+          "lean": "off",
+          "call": {
+            "QQQ": {
+              "median_r": 0.91,
+              "p1": 0.41,
+              "zone": "selective",
+              "p_trend": 0.5,
+              "conflict": null
+            },
+            "SPY": {
+              "median_r": 0.81,
+              "p1": 0.31,
+              "zone": "lean skip",
+              "p_trend": 0.48,
+              "conflict": null
+            }
+          },
+          "plans": {
+            "verdict": "check",
+            "p": 0.37
           },
           "fwd": null,
           "realised": null
