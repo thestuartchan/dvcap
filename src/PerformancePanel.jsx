@@ -59,9 +59,6 @@ export function PerformancePanel() {
   const bk = Object.fromEntries((d.months || []).map(r => [r.month, booksFromSleeves(r.sleeves)]));
   const sl = (d.months || []).some(r => r.sleeves) ? BOOKS.filter(b => Object.values(bk).some(x => x && x[b.id] != null)) : [];
   const td = { textAlign: "right", fontSize: 12, padding: "3px 10px 3px 0", fontVariantNumeric: "tabular-nums", color: C.text };
-  // Day trading vs everything else (lib/record.js activitySplit): dollars by month, adding up to P&L.
-  const act = d.activity || null, am = Object.fromEntries((act?.months || []).map(r => [r.month, r]));
-  const sep = { borderLeft: "2px solid " + C.bdr, paddingLeft: 10 };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <Card>
@@ -104,28 +101,12 @@ export function PerformancePanel() {
           </div>
         </Card>
       )}
-      {act && (
-        <Card>
-          <SLabel>Day trading vs everything else · USD, since {d.recordStart}</SLabel>
-          <div style={{ display: "flex", gap: 24, flexWrap: "wrap", marginBottom: 10 }}>
-            <Stat label="Day trading" value={usd(act.total.day)} color={tone(act.total.day)} sub={`${act.total.dayTrades} trade${act.total.dayTrades === 1 ? "" : "s"} · ${act.total.dayTrades ? Math.round((act.total.dayWon / act.total.dayTrades) * 100) : 0}% won`} />
-            <Stat label="Everything else" value={usd(act.total.rest)} color={tone(act.total.rest)} sub={act.total.restMonths < act.total.of ? `${act.total.restMonths} of ${act.total.of} months have IBKR's P&L` : "holds, swings, hedges, income, cash, FX, fees"} />
-            <Stat label="Total P&L" value={usd(act.total.pnl)} color={tone(act.total.pnl)} sub="IBKR's per-instrument P&L" />
-          </div>
-          <Explainer rows={[
-            ["Day trading", "closed day trades in the journal, by close month (open and shut the same day)"],
-            ["Everything else", "the month's P&L less the day trades: holds, swings, hedges, income, interest, FX, fees"],
-            ["By month", "Day and Rest columns in the table below; they add up to P&L"],
-            ...(act.total.unconverted ? [["Left out", `${act.total.unconverted} day trade${act.total.unconverted === 1 ? "" : "s"} with no USD rate`, C.amber]] : []),
-          ]} />
-        </Card>
-      )}
       <Card>
         <SLabel>By month · benchmark: SPY total return{sl.length ? " · P&L by book in USD, IBKR's base currency ( · = month still open)" : ""}</SLabel>
         <div style={{ overflowX: "auto" }}>
           <table style={{ borderCollapse: "collapse", width: "100%" }}>
             <thead><tr><th style={{ ...th, textAlign: "left" }}>Month</th><th style={th}>Book</th><th style={th}>SPY</th><th style={th}>vs SPY</th><th style={th}>Flows</th><th style={th}>End NAV</th>
-              {sl.length > 0 && <>{sl.map(x => <th key={x.id} style={th}>{x.label}</th>)}<th style={th}>Other</th>{act && <><th style={{ ...th, ...sep }}>Day</th><th style={th}>Rest</th></>}<th style={{ ...th, ...(act ? sep : {}) }}>P&amp;L</th></>}</tr></thead>
+              {sl.length > 0 && <>{sl.map(x => <th key={x.id} style={th}>{x.label}</th>)}<th style={th}>Other</th><th style={th}>P&amp;L</th></>}</tr></thead>
             <tbody>{[...(d.months || [])].reverse().map(r => (
               <tr key={r.month}>
                 <td style={{ ...td, textAlign: "left", fontWeight: 800 }}>{r.month}</td>
@@ -137,11 +118,7 @@ export function PerformancePanel() {
                 {sl.length > 0 && <>
                   {sl.map(x => <td key={x.id} style={{ ...td, color: bk[r.month] ? tone(bk[r.month][x.id] || 0) : C.muted }}>{bk[r.month] ? (bk[r.month][x.id] ? usd(bk[r.month][x.id]) : "—") : ""}</td>)}
                   <td style={{ ...td, color: C.mid }} title={r.unmatched ? `${r.unmatched} instrument${r.unmatched === 1 ? "" : "s"} on no console row (counted as Tactical)` : undefined}>{r.sleeves ? usd(r.residual) : ""}</td>
-                  {act && <>
-                    <td style={{ ...td, ...sep, color: am[r.month]?.dayTrades ? tone(am[r.month].day) : C.muted }} title={am[r.month]?.dayTrades ? `${am[r.month].dayTrades} day trade${am[r.month].dayTrades === 1 ? "" : "s"}, ${am[r.month].dayWon} won` : undefined}>{am[r.month]?.dayTrades ? usd(am[r.month].day) : "—"}</td>
-                    <td style={{ ...td, color: am[r.month]?.rest != null ? tone(am[r.month].rest) : C.muted }}>{am[r.month]?.rest != null ? usd(am[r.month].rest) : ""}</td>
-                  </>}
-                  <td style={{ ...td, ...(act ? sep : {}), color: r.sleeves ? tone(r.pnl) : C.muted, fontWeight: 700 }}>{r.sleeves ? usd(r.pnl) : ""}{r.sleeves && !r.sleevesFinal ? " ·" : ""}</td>
+                  <td style={{ ...td, color: r.sleeves ? tone(r.pnl) : C.muted, fontWeight: 700 }}>{r.sleeves ? usd(r.pnl) : ""}{r.sleeves && !r.sleevesFinal ? " ·" : ""}</td>
                 </>}
               </tr>
             ))}</tbody>
