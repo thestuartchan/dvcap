@@ -65,6 +65,10 @@ export function RiskView({ mstate = null, allocations = null, onGo = () => {} })
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   const [all, setAll] = useState(false);
+  // Crypto, its own account (lib/cryptoBook.js): shown beside the IBKR book, added in only when asked.
+  const [cx, setCx] = useState(null);
+  const [withCrypto, setWithCrypto] = useState(false);
+  useEffect(() => { let off = false; fetch("/api/flex-sync?book2=crypto", { credentials: "include" }).then(r => r.json()).then(j => { if (!off) setCx(j?.ok ? j : null); }).catch(() => {}); return () => { off = true; }; }, []);
   const apply = (r) => { setD(r.d); setErr(r.err); };
   const load = async (fresh = false) => { setBusy(true); apply(await fetchRisk(fresh)); setBusy(false); };
   useEffect(() => {
@@ -91,8 +95,8 @@ export function RiskView({ mstate = null, allocations = null, onGo = () => {} })
       {/* ── the strip ── */}
       <Card style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 14 }}>
         <Tile label="NLV" value={usd(d.nlv)} sub={d.nav?.asOf ? `IBKR, ${d.nav.asOf}` : (d.nav?.missing ? "not in the statement" : "no NLV yet")} />
-        <Tile label="Net exposure, QQQ terms" value={usd(d.exposure.betaNet, true)} sub={`${pct(d.exposure.betaNetPct, true)} of NLV`} col={upDown(d.exposure.betaNet)} />
-        <Tile label="Gross exposure" value={usd(d.exposure.gross)} sub={`${pct(d.exposure.grossPct)} of NLV`} />
+        <Tile label="Net exposure, QQQ terms" value={usd(d.exposure.betaNet, true)} sub={`${pct(d.exposure.betaNetPct, true)} of NLV${withCrypto && cx ? ` · with crypto ${usd(d.exposure.net + (cx.totals.perpNotional || 0) + (cx.totals.spotValue || 0), true)} (not beta-weighted)` : ""}`} col={upDown(d.exposure.betaNet)} />
+        <Tile label="Gross exposure" value={usd(d.exposure.gross)} sub={`${pct(d.exposure.grossPct)} of NLV${withCrypto && cx ? ` · with crypto ${usd(d.exposure.gross + (cx.totals.perpGross || 0) + (cx.totals.spotValue || 0))}` : ""}`} />
         <Tile label="Hedges pay if QQQ −10%" value={usd(s10?.hedges, true)} sub={s10?.cover != null ? `${Math.round(s10.cover)}% of the book's loss covered` : "—"} col={upDown(s10?.hedges)} />
       </Card>
 
@@ -138,6 +142,26 @@ export function RiskView({ mstate = null, allocations = null, onGo = () => {} })
         </div>
         {d.excluded.length > 0 && <div style={{ fontSize: 11.5, color: C.amber, marginTop: 6 }}>Left out ({d.excluded.length}): {d.excluded.map(x => `${x.label} (${x.why})`).join(" · ")}</div>}
       </Card>
+
+      {/* ── outside IBKR: crypto ── */}
+      {cx && (
+        <Card>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
+            <SLabel style={{ marginBottom: 6 }}>Outside IBKR · crypto on Hyperliquid</SLabel>
+            <label style={{ fontSize: 12.5, display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
+              <input id="risk-with-crypto" type="checkbox" checked={withCrypto} onChange={e => setWithCrypto(e.target.checked)} /> Add to the exposure tiles
+            </label>
+          </div>
+          <Explainer rows={[
+            ["Worth on the venue", usd(cx.totals.venueValue)],
+            ["Perp exposure", `${usd(cx.totals.perpNotional, true)} net · ${usd(cx.totals.perpGross)} gross`],
+            ["Spot", `${usd(cx.totals.spotValue)}${cx.totals.spotThin ? ` · ${cx.totals.spotThin} thin, left out` : ""}`],
+            ["Nearest liquidation", cx.totals.nearestLiq ? `${cx.totals.nearestLiq.label}: ${(+cx.totals.nearestLiq.pct).toFixed(1)}% away` : "no perp open", cx.totals.nearestLiq && cx.totals.nearestLiq.pct < 15 ? C.amber : undefined],
+            ...(cx.wallet?.value != null ? [["Wallet (on chain)", `${usd(cx.wallet.value)} · snapshot ${String(cx.wallet.at || "").slice(0, 10)}`]] : []),
+            ["Not in", "NLV, allocation or the QQQ scenarios above: a separate account, and crypto has no stable beta to QQQ"],
+          ]} />
+        </Card>
+      )}
 
       {/* ── the hedges held ── */}
       <Card>

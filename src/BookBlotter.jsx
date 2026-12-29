@@ -173,6 +173,41 @@ function PairBox({ row, rows, pairs, onEdit, busy }) {
   );
 }
 
+const LIQ_NEAR_PCT = 15;
+// A crypto row's drawer (lib/cryptoBook.js): the venue's own numbers, and the book Stu files it under.
+function CryptoDrawer({ row, books, onBook, onRefresh, busy, at }) {
+  const perp = row.kind === "perp";
+  const rows = [
+    ["Venue", `Hyperliquid ${perp ? "perp" : "spot"} · read live${at ? ` ${new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}`],
+    ["Side", `${row.side} ${num(row.qty, 6)}${perp && row.leverage ? ` · ${row.leverage}× ${row.leverageType || ""}` : ""}`],
+    ["Entry", row.avg != null ? cp(row.avg, "USD") : "—"],
+    ["Mark", row.mark != null ? cp(row.mark, "USD") : "no price"],
+    ["P&L", `${cm(row.pnl)} (${pct(row.pnlPct)})`],
+    ...(perp ? [
+      ["Exposure", `${cm(row.deltaUsd)} notional · margin ${cp(row.margin, "USD", 0)}`],
+      ["Liquidation", row.liqPx != null ? `${cp(row.liqPx, "USD")} · ${(+row.liqDistPct).toFixed(1)}% away (the venue's own price)` : "the venue gives none"],
+      ["Funding", row.fundingNote || "—"],
+    ] : [["Value", row.value != null ? `${cp(row.value, "USD", 0)}${row.thin ? " · thin market: kept out of the total" : ""}${row.locked ? " · some in resting orders" : ""}` : "no price"]]),
+  ];
+  return (
+    <Card style={{ minWidth: 0 }}>
+      <div style={{ fontSize: 16, fontWeight: 900, color: C.text }}>{row.label}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "4px 12px", marginTop: 8, fontSize: 13 }}>
+        {rows.map(([k, v]) => [<span key={k} style={LBL}>{k}</span>, <span key={k + "v"} style={{ color: k === "P&L" ? (row.pnl >= 0 ? C.green : C.red) : k === "Liquidation" && row.liqDistPct != null && row.liqDistPct < LIQ_NEAR_PCT ? C.amber : C.text }}>{v}</span>])}
+      </div>
+      <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <span style={LBL}>Book</span>
+        <select id="crypto-book" value={row.book || ""} disabled={busy} onChange={e => onBook(row.id, e.target.value || null)} style={{ fontSize: 12.5, padding: "4px 8px", borderRadius: 8, border: "1.5px solid " + C.bdr, background: C.surf, color: C.text }}>
+          {(books || []).map(b => <option key={b.id} value={b.id}>{b.label}</option>)}
+        </select>
+        <span style={{ fontSize: 11.5, color: C.muted }}>{row.bookSet ? "set by you" : "default: change it here"}</span>
+        <button onClick={onRefresh} style={{ ...BTN, marginLeft: "auto" }}>Re-read</button>
+      </div>
+      <div style={{ fontSize: 11.5, color: C.muted, marginTop: 8 }}>Its own account: never in IBKR&apos;s totals or its check. Read-only from the address in the environment.</div>
+    </Card>
+  );
+}
+
 function Drawer({ row, allRows, pairs, books, onEdit, onRule, busy }) {
   // Keyed by row id where it is used, so picking another position closes the editor.
   const [editing, setEditing] = useState(false);
@@ -307,10 +342,22 @@ export function BookBlotter() {
   const [pick, setPick] = useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
+  const [cx, setCx] = useState(null);   // crypto: its own account (lib/cryptoBook.js), never in IBKR's totals
+  const loadCrypto = (fresh = false) => fetch(`/api/flex-sync?book2=crypto${fresh ? "&fresh=1" : ""}`, { credentials: "include" }).then(r => r.json())
+    .then(j => setCx(j && "ok" in j ? j : null)).catch(() => setCx(null));
   const load = () => fetch("/api/flex-sync?book2=1", { credentials: "include" }).then(r => r.json())
     .then(j => (j && "ok" in j ? setD(j) : setErr(j?.why || j?.error || "no answer")))
     .catch(e => setErr(String(e.message || e)));
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); loadCrypto(); }, []);
+  const onCryptoBook = async (id, book) => {
+    setBusy(true); setNote(null);
+    try {
+      const r = await fetch("/api/flex-sync?book2=crypto-book", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, book }) }).then(x => x.json());
+      if (!r?.ok) throw new Error(r?.why || "the book was not saved");
+      setNote({ ok: true, text: "Book saved" }); await loadCrypto();
+    } catch (e) { setNote({ ok: false, text: String(e.message || e) }); }
+    setBusy(false);
+  };
   const onRule = async (edit) => {
     setBusy(true); setNote(null);
     let ok = false;
@@ -341,10 +388,12 @@ export function BookBlotter() {
   if (!d) return <Card><SLabel>{title}</SLabel><div style={{ color: C.muted, fontSize: 12.5 }}>Loading…</div></Card>;
   if (!d.ok) return <Card><SLabel>{title}</SLabel><div style={{ color: C.mid, fontSize: 12.5 }}>{d.why}</div></Card>;
   const all = d.rows || [];
-  const shown = view === "all" ? all : all.filter(r => (r.book || "none") === view);
-  const grouped = groupRows(shown, by, d.groups);
+  const crypto = cx?.ok ? (cx.rows || []) : [];
+  const shown = view === "all" ? all : view === "crypto" ? [] : all.filter(r => (r.book || "none") === view);
+  // Crypto is its own account: one group of its own at the bottom, never mixed into the IBKR groups.
+  const grouped = [...groupRows(shown, by, d.groups), ...((view === "all" || view === "crypto") && crypto.length ? [["Crypto · Hyperliquid", crypto]] : [])];
   // Nothing picked: the first row as the table shows it.
-  const row = shown.find(r => r.id === pick) || all.find(r => r.id === pick) || grouped[0]?.[1]?.[0] || null;
+  const row = shown.find(r => r.id === pick) || all.find(r => r.id === pick) || crypto.find(r => r.id === pick) || grouped[0]?.[1]?.[0] || null;
   const th = { ...LBL, textAlign: "left", padding: "4px 8px", whiteSpace: "nowrap" };
   const td = { padding: "7px 8px", fontSize: 13, color: C.text, borderTop: "1px solid " + C.bdr, whiteSpace: "nowrap" };
   const tdn = { ...td, textAlign: "right", fontVariantNumeric: "tabular-nums" };
@@ -360,7 +409,7 @@ export function BookBlotter() {
   const hedgeValue = usdSum(all.filter(r => r.book === "hedge"), "valueUsd");
   const unlabelled = all.filter(r => !r.book).length;
   const views = [["all", "All", all.length], ...(d.books || []).map(b => [b.id, b.label, all.filter(r => r.book === b.id).length]).filter(([, , n]) => n),
-    ...(unlabelled ? [["none", "Unlabelled", unlabelled]] : [])];
+    ...(unlabelled ? [["none", "Unlabelled", unlabelled]] : []), ...(crypto.length ? [["crypto", "Crypto", crypto.length]] : [])];
   const tile = (label, value, color, sub) => (
     <div style={{ background: C.surf, border: "1px solid " + C.bdr, borderRadius: 10, padding: "8px 10px", minWidth: 0 }}>
       <div style={LBL}>{label}</div>
@@ -380,6 +429,7 @@ export function BookBlotter() {
         {tile("Needs you", String((d.inbox || []).length), (d.inbox || []).length ? C.amber : C.green, (d.inbox || []).length ? "below the strip" : "nothing waiting")}
         {tile("Positions", String(all.length), null, (d.books || []).map(b => [b.label, all.filter(r => r.book === b.id).length]).filter(([, n]) => n).map(([l, n]) => `${l} ${n}`).join(" · "))}
         {tile("Hedges worth, USD", hedgeValue.v == null ? "—" : cp(hedgeValue.v, "USD", 0), null, `marked value, futures excluded${hedgeValue.missing ? ` · ${hedgeValue.missing} not converted` : ""}`)}
+        {cx?.ok && tile("Crypto, USD", cp(cx.totals.venueValue, "USD", 0), null, [`perps ${cm(cx.totals.perpNotional)} exposure`, cx.totals.nearestLiq ? `liq ${(+cx.totals.nearestLiq.pct).toFixed(1)}% away` : "", cx.wallet?.value != null ? `wallet ${cp(cx.wallet.value, "USD", 0)} (${String(cx.wallet.at || "").slice(5, 10)})` : ""].filter(Boolean).join(" · "))}
         {tile("vs IBKR live", d.live ? (d.live.ok ? "In step" : "Differs") : "—", d.live ? (d.live.ok ? C.green : C.amber) : C.muted, `statement of ${d.asOf}`)}
       </div>
       {(d.fx || []).length > 0 && <div style={{ fontSize: 12, color: C.muted }}><b style={{ color: C.text }}>Totals in USD.</b> Rows show their own currency. {d.fx.map((f, i) => <span key={f.currency} style={{ color: f.rate == null ? C.red : C.muted }}>{i ? " · " : ""}{f.currency} {f.rate == null ? "no rate: not in the USD totals" : `at ${f.rate} per $ (${f.source || "source unknown"})`}</span>)}</div>}
@@ -410,11 +460,13 @@ export function BookBlotter() {
                       return (
                         <tr key={r.id} onClick={() => pickRow(r.id)} style={{ cursor: "pointer", background: row?.id === r.id ? alpha(C.blue, 0x12) : "transparent", boxShadow: row?.id === r.id ? `inset 3px 0 ${C.blue}` : "none" }}>
                           <td style={{ ...td, whiteSpace: "normal" }}><b>{r.label}</b>{r.side === "short" ? " · short" : ""}{r.pair && by !== "pair" ? <span style={{ color: C.muted, fontSize: 12 }}> · {r.pair.name}</span> : null}
-                            <div style={{ fontSize: 11.5, color: C.muted }}>{num(r.qty, 4)} @ {cp(r.avg, r.currency)} · mark {cp(r.mark, r.currency)}</div></td>
+                            <div style={{ fontSize: 11.5, color: C.muted }}>{num(r.qty, 4)} @ {cp(r.avg, r.currency)} · mark {cp(r.mark, r.currency)}{r.leverage ? ` · ${r.leverage}×` : ""}{r.thin ? " · thin market" : ""}</div></td>
                           <td style={{ ...tdn, color: tone(r.pnl) }} title={r.currency !== "USD" && r.pnlUsd != null ? `≈ ${cm(r.pnlUsd)}` : undefined}>{cm(r.pnl, r.currency)}</td>
                           <td style={{ ...tdn, color: tone(r.pnlPct) }}>{pct(r.pnlPct)}</td>
                           <td style={{ ...tdn, color: C.mid }}>{daysSince(r.opened)}</td>
-                          <td style={{ ...td, color: nx?.soon ? C.amber : C.mid }}>{nx ? nx.text : "—"}</td>
+                          {r.venue
+                            ? <td style={{ ...td, color: r.liqDistPct != null && r.liqDistPct < LIQ_NEAR_PCT ? C.amber : C.mid }}>{r.liqDistPct != null ? `liq ${(+r.liqDistPct).toFixed(1)}% away` : "—"}</td>
+                            : <td style={{ ...td, color: nx?.soon ? C.amber : C.mid }}>{nx ? nx.text : "—"}</td>}
                           <td style={{ ...td, color: r.rules.hit ? C.red : r.rules.due ? C.amber : r.rules.near ? C.amber : C.muted }}>{r.rules.total ? `${r.rules.hit ? r.rules.hit + " hit" : r.rules.due ? r.rules.due + " due" : r.rules.near ? r.rules.near + " near" : "ok"} · ${r.rules.total}` : "—"}</td>
                         </tr>
                       );
@@ -427,7 +479,9 @@ export function BookBlotter() {
           <div style={{ fontSize: 11.5, color: C.muted, marginTop: 8 }}>From IBKR's statement of {d.asOf} · marks at IBKR's close · {d.bookLive ? "this is the book of record" : "the Console is the book of record until the switch-over"}{d.live?.cashEquivalents?.length ? ` · ${d.live.cashEquivalents.join(", ")} in cash` : ""}</div>
         </Card>
         <div id="position-drawer" style={{ position: "sticky", top: 12, minWidth: 0 }}>
-          <Drawer key={row?.id || "none"} row={row} allRows={all} pairs={d.pairs} books={d.books} onEdit={onEdit} onRule={onRule} busy={busy} />
+          {row?.venue
+            ? <CryptoDrawer key={row.id} row={row} books={d.books} onBook={onCryptoBook} onRefresh={() => loadCrypto(true)} busy={busy} at={cx?.at} />
+            : <Drawer key={row?.id || "none"} row={row} allRows={all} pairs={d.pairs} books={d.books} onEdit={onEdit} onRule={onRule} busy={busy} />}
         </div>
       </div>
     </div>
