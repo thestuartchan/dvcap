@@ -1,5 +1,5 @@
 // test/ideas.test.mjs — the Pipeline (lib/ideas.js, Book redesign B6). Made-up tickers only.
-import { validateIdeas, pipelineView, IDEAS_PAGE } from '../lib/ideas.js';
+import { validateIdeas, pipelineView, IDEAS_PAGE, cardRoots, rowRoots } from '../lib/ideas.js';
 let pass = 0, fail = 0;
 const eq = (n, g, w) => { const ok = JSON.stringify(g) === JSON.stringify(w); console.log(`${ok ? '✅' : '❌'} ${n}` + (ok ? '' : `  got ${JSON.stringify(g)} want ${JSON.stringify(w)}`)); ok ? pass++ : fail++; };
 
@@ -31,11 +31,27 @@ const pv = pipelineView({ ideasDoc: { at: '2026-12-26T21:40:00Z', ideas }, plans
 const ids = (k) => pv.columns[k].map(c => c.id);
 eq('Ideas: ready first, then watching, then UAE working buys; a planned card moves with its plan', ids('ideas'), ['i-ready', 'i-watch', 'uae-ZZU']);
 eq('Staged: the open plan, linked to its card', [ids('staged'), pv.columns.staged[0].link], [['p1'], `${IDEAS_PAGE}#i-planned`]);
-eq('Entered: the partial plan, and a taken card not in the book yet', ids('entered'), ['p2', 'i-taken-notheld']);
-eq('Live: a filled plan whose position is open, and a taken card that is held', [ids('live'), pv.columns.live.map(c => c.positionId)], [['p3', 'i-taken'], ['ZZF-1', 'ZZH-1']]);
+eq('Entered: only the partly filled plan', ids('entered'), ['p2']);
+eq('Live: a filled plan whose position is open, a taken card that is held, and a taken card the book cannot find, tagged', [ids('live'), pv.columns.live.map(c => c.positionId ?? null), pv.columns.live.map(c => !!c.unmatched)], [['p3', 'i-taken', 'i-taken-notheld'], ['ZZF-1', 'ZZH-1', null], [false, false, true]]);
 eq('Done in the last 14 days; older is gone', ids('done').sort(), ['i-passed', 'p4']);
 eq('a UAE level says how far the price is from it', pv.columns.ideas.find(c => c.type === 'income').gapPct, 8);
 eq('no cards copied yet: plans and UAE still show', pipelineView({ plans, held, uae, today }).counts.staged, 1);
+
+// Matching a taken card's ticker to the book (made-up symbols).
+eq('card roots: a pair, a basket, a note in brackets, a listed code', [cardRoots('ZZA/ZZB'), cardRoots('ZZC + ZZD, ZZE'), cardRoots('ZZF (ZZG)'), cardRoots('0008.HK (ZZH)')], [['ZZA', 'ZZB'], ['ZZC', 'ZZD', 'ZZE'], ['ZZF', 'ZZG'], ['8', 'ZZH']]);
+eq('card roots: an FX pair folds to its futures market; USD alone is noise', cardRoots('USD/JPY'), ['JPY']);
+eq('card roots: two names for one futures market fold together', cardRoots('N225MC (NKD)'), ['N225']);
+eq('row roots: a futures contract code drops its month and year', [rowRoots({ symbol: 'NKDH7' }), rowRoots({ symbol: 'N225MC' }), rowRoots({ symbol: 'ZZQM27' })], [['NKDH7', 'N225'], ['N225'], ['ZZQM27', 'ZZQ']]);
+eq('row roots: an option row matches on its underlying; a listed code drops its exchange and zeros', [rowRoots({ symbol: 'ZZK 250321C', underlying: 'ZZK' }), rowRoots({ symbol: '0008.HK' })], [['ZZK'], ['8']]);
+{
+  const t = (ticker) => ({ id: `t-${ticker}`, ticker, status: 'taken', taken: true });
+  const held2 = [{ id: 'pair-1', symbol: 'ZZB' }, { id: 'fut-1', symbol: 'NKDH7' }, { id: 'fx-1', symbol: 'JPY 270305C', underlying: 'JPY' }, { id: 'hk-1', symbol: '8' }];
+  const v2 = pipelineView({ ideasDoc: { ideas: [t('ZZA/ZZB'), t('USD/JPY'), t('N225MC (NKD)'), t('0008.HK'), t('ZZY')] }, held: held2, today });
+  const live = Object.fromEntries(v2.columns.live.map(c => [c.title, c.positionId || (c.unmatched ? 'unmatched' : null)]));
+  eq('taken cards: a pair on any leg, an FX pair, a futures card, a listed code; the rest tagged', live, { 'ZZA/ZZB': 'pair-1', 'USD/JPY': 'fx-1', 'N225MC (NKD)': 'fut-1', '0008.HK': 'hk-1', ZZY: 'unmatched' });
+  eq('a pair with one leg held says so', v2.columns.live.find(c => c.title === 'ZZA/ZZB').note, '1 of 2 legs found in the book');
+  eq('nothing taken lands in Entered', v2.counts.entered, 0);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

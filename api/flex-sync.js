@@ -990,7 +990,7 @@ export default async function handler(req, res) {
       const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
       const [ideasDoc, plansDoc, shadow, uae] = await Promise.all([kvGetJson(IDEAS_KEY).catch(() => null), kvGetJson(PLANS_KEY).catch(() => null),
         kvGetJson(BOOK2_SHADOW_KEY).catch(() => null), within(uaeIncomePayload().catch(() => null), 6000)]);
-      const held = (shadow?.rows || []).filter(r => r?.derived?.status === 'open').map(r => ({ id: r.id, symbol: r.symbol }));
+      const held = (shadow?.rows || []).filter(r => r?.derived?.status === 'open').map(r => ({ id: r.id, symbol: r.symbol, underlying: r.underlying || null, quoteSymbol: r.quoteSymbol || null }));
       const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
       return res.status(200).json(pipelineView({ ideasDoc, plans: plansDoc?.plans || {}, held, uae: uae?.rows || [], today }));
     } catch { console.error('book2 pipeline failed'); return res.status(200).json({ ok: false, why: 'the pipeline could not be read' }); }
