@@ -2,7 +2,7 @@
 // lib/performanceStore.js). Synthetic NAVs and made-up figures only.
 import { parseNavRows, parseCashFlows, dailyReturns, chain, benchReturns, xirr, maxDrawdown, performance, perfSummary, quality } from '../lib/performance.js';
 import { mergeStatement, nextBackfill, monthAudit } from '../lib/performanceStore.js';
-import { fromRecord } from '../lib/record.js';
+import { fromRecord, activitySplit } from '../lib/record.js';
 
 let pass = 0, fail = 0;
 const eq = (n, g, w) => { const a = JSON.stringify(g), b = JSON.stringify(w);
@@ -177,6 +177,16 @@ const near = (n, g, w, tol = 1e-9) => eq(`${n} (${g} ≈ ${w})`, g != null && Ma
   const p = performance({ nav: r.nav, flows: r.flows });
   eq('record: returns and the month table start on the record day', [p.daily[0].date, p.months.map(m => m.month)], ['2026-06-01', ['2026-06']]);
   eq('record: no history before the start: it opens on its first day', fromRecord(nav.slice(2), [], '2026-06-01').nav.length, 2);
+}
+
+{
+  // Day trading vs everything else: made-up figures.
+  const months = [{ month: '2026-06', pnl: 1000 }, { month: '2026-07', pnl: -500 }, { month: '2026-08' }];
+  const ents = [{ kind: 'day', closeDate: '2026-06-03', pnlUsd: 300 }, { kind: 'day', closeDate: '2026-06-20', pnlUsd: -100 }, { kind: 'day', closeDate: '2026-07-01', pnlUsd: 200 },
+    { kind: 'swing', closeDate: '2026-07-02', pnlUsd: 999 }, { kind: 'day', closeDate: '2026-08-05', pnlUsd: null }];
+  const a = activitySplit(months, ents);
+  eq('activity: day trades by close month, the rest is P&L less them', a.months.map(r => [r.month, r.day, r.rest, r.dayTrades]), [['2026-06', 200, 800, 2], ['2026-07', 200, -700, 1], ['2026-08', 0, null, 0]]);
+  eq('activity: totals; a month with no P&L counts no rest; no-rate trades are counted apart', [a.total.day, a.total.rest, a.total.pnl, a.total.dayWon, a.total.unconverted, a.total.restMonths], [400, 100, 500, 2, 1, 2]);
 }
 
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
