@@ -310,5 +310,11 @@ const plan = { id: 'pl1', state: 'closed', qty: 10, filled: 10, stagedAt: '2026-
   eq('a trade with no USD figure is left out of the stats, not counted as $0', [s.n, s.winRate, s.net], [1, 1, 100]);
 }
 
+{
+  const es = [{ kind: 'day', closeDate: '2026-12-01' }, { kind: 'swing', closeDate: '2026-12-01' }, { kind: 'hedge', closeDate: '2026-12-01' }];
+  eq('filter: a list of kinds (everything but day trades)', filterEntries(es, { kind: ['swing', 'hedge'] }).map(e => e.kind), ['swing', 'hedge']);
+  eq('filter: one kind, and an empty list means all', [filterEntries(es, { kind: 'day' }).length, filterEntries(es, { kind: [] }).length], [1, 3]);
+}
+
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
 process.exit(fail ? 1 : 0);

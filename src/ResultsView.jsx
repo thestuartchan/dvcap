@@ -4,13 +4,14 @@
 // lesson, tags and copy ticks, editable here (/api/flex-sync?book2=journal, ?book2=note). Money is
 // USD (pnlUsd); a trade's own currency is shown beside it when it is not USD. Private.
 import { useEffect, useMemo, useState } from "react";
-import { ResponsiveContainer, LineChart, Line, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from "recharts";
+import { ResponsiveContainer, ComposedChart, BarChart, Bar, Cell, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine, ReferenceArea } from "recharts";
 import { C, alpha } from "./theme.js";
 import { Card, SLabel, Explainer } from "./ui.jsx";
 import { PerformancePanel } from "./PerformancePanel.jsx";
 import { CURRENCIES } from "../lib/fxrates.js";
 import { RECORD_START, RECORD_LABEL } from "../lib/record.js";
-import { dayTradeView } from "../lib/dayTradeView.js";
+import { dayTradeView, equitySeries } from "../lib/dayTradeView.js";
+import { groupTrades } from "../lib/journalGroups.js";
 
 const LBL = { fontSize: 10.5, fontWeight: 800, color: C.lbl, textTransform: "uppercase", letterSpacing: 0.4 };
 const BTN = { fontSize: 12, fontWeight: 700, padding: "5px 10px", borderRadius: 8, cursor: "pointer", border: "1.5px solid " + C.bdr, background: "transparent", color: C.text };
@@ -42,7 +43,9 @@ function rangeOf({ period, month, custom }, today) {
 
 async function fetchJournal({ range, kind, scope }) {
   const [from, to] = range;
-  const q = new URLSearchParams({ book2: "journal", from, to, ...(kind ? { kind } : {}), ...(scope !== "all" ? { scope } : {}) });
+  // kind: one kind, or a list (the multi-select): sent as kinds=a,b; none or all five means every kind.
+  const list = Array.isArray(kind) ? kind : kind ? [kind] : [];
+  const q = new URLSearchParams({ book2: "journal", from, to, ...(list.length && list.length < Object.keys(KIND_LABEL).length ? { kinds: list.join(",") } : {}), ...(scope !== "all" ? { scope } : {}) });
   try {
     const r = await fetch(`/api/flex-sync?${q}`, { credentials: "include" });
     const j = await r.json().catch(() => null);
@@ -95,28 +98,70 @@ function NoteEditor({ e, onSaved }) {
   );
 }
 
+const weekLabel = (w) => { const f = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }); return w.from === w.to ? f(w.from) : `${f(w.from)} – ${f(w.to)}`; };
+// One week: a header row that folds and unfolds, then its trades.
+function WeekRows({ w, open, onFlip, sel, onPick, td, tdn }) {
+  return (
+    <>
+      <tr onClick={onFlip} style={{ cursor: "pointer" }} aria-expanded={open}>
+        <td colSpan={5} style={{ ...td, padding: "8px 8px 8px 14px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ display: "inline-block", width: 12, color: C.muted, transform: open ? "rotate(90deg)" : "none", transition: "transform .2s" }}>›</span>
+            <b style={{ fontSize: 12.5 }}>{weekLabel(w)}</b>
+            <span style={{ fontSize: 12, color: C.muted }}>{w.n} trade{w.n === 1 ? "" : "s"} · {w.won} won</span>
+            <b style={{ marginLeft: "auto", fontSize: 12.5, color: tone(w.net), fontVariantNumeric: "tabular-nums" }}>{usd(w.net)}</b>
+          </div>
+        </td>
+      </tr>
+      {open && w.trades.map(e => (
+        <tr key={e.id} onClick={() => onPick(e.id)} style={{ cursor: "pointer", background: sel?.id === e.id ? alpha(C.blue, 0x12) : "transparent", boxShadow: sel?.id === e.id ? `inset 3px 0 ${C.blue}` : "none" }}>
+          <td style={{ ...td, color: C.mid, paddingLeft: 26 }}>{String(e.closeDate || e.closedAt || "").slice(5, 10)}</td>
+          <td style={{ ...td, whiteSpace: "normal" }}><b>{e.contract || e.structure || e.symbol}</b>
+            <div style={{ fontSize: 11.5, color: C.muted }}>{KIND_LABEL[e.kind] || e.kind}{e.copy ? ` · copy${e.from ? ` of ${e.from}` : ""}` : ""}{e.provisional ? " · today, unconfirmed" : ""}</div></td>
+          <td style={{ ...tdn, color: tone(e.pnlUsd ?? e.pnl) }}>{e.pnlUsd != null ? usd(e.pnlUsd) : "—"}{e.ccy && e.ccy !== "USD" && <div style={{ fontSize: 11, color: C.muted }}>{native(e.pnl, e.ccy)}</div>}</td>
+          <td style={{ ...tdn, color: tone(e.r) }}>{e.r == null ? "—" : `${e.r >= 0 ? "+" : "−"}${Math.abs(e.r).toFixed(1)}`}</td>
+          <td style={{ ...td, whiteSpace: "normal", color: e.lesson ? C.text : C.muted, fontSize: 12.5, maxWidth: 260 }}>{e.lesson || "—"}</td>
+        </tr>
+      ))}
+    </>
+  );
+}
+
 function JournalPanel({ lockKind = null }) {
   const [period, setPeriod] = useState("30");
   const [month, setMonth] = useState(null);
   const [custom, setCustom] = useState({ from: RECORD_START, to: nyToday() });
-  const [kindPick, setKind] = useState(null);
-  const kind = lockKind || kindPick;
+  // KINDS, MULTI-SELECT (30 Dec 2026): each kind toggles, so "everything but day trades" is one tap off.
+  const [kindSet, setKindSet] = useState(() => new Set());
+  const kindKey = [...kindSet].sort().join(",");
+  const toggleKind = (k) => { setLoading(true); setOpen(null); setKindSet(prev => { const x = new Set(prev.size ? prev : Object.keys(KIND_LABEL)); if (x.has(k)) x.delete(k); else x.add(k); return x.size === Object.keys(KIND_LABEL).length ? new Set() : x; }); };
+  const kindOn = (k) => !kindSet.size || kindSet.has(k);
   const [scope, setScope] = useState("all");
   const [res, setRes] = useState({ d: null, err: null });
   const [loading, setLoading] = useState(true);
   const [pick, setPick] = useState(null);
   const [n, setN] = useState(0);   // bumps to re-read after a save
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(null);   // week keys unfolded; null = the default (the newest week, or all when short)
   useEffect(() => {
     let off = false;
-    fetchJournal({ range: rangeOf({ period, month, custom }, nyToday()), kind, scope }).then(r => { if (!off) { setRes(r); setLoading(false); } });
+    fetchJournal({ range: rangeOf({ period, month, custom }, nyToday()), kind: lockKind || (kindKey ? kindKey.split(",") : null), scope }).then(r => { if (!off) { setRes(r); setLoading(false); } });
     return () => { off = true; };
-  }, [period, month, custom, kind, scope, n]);
+  }, [period, month, custom, lockKind, kindKey, scope, n]);
   const today = nyToday();
-  const choose = (fn) => (v) => { setLoading(true); fn(v); };
+  const choose = (fn) => (v) => { setLoading(true); setOpen(null); fn(v); };
 
   const d = res.d, s = d?.summary || null;
   const entries = [...(d?.entries || [])].sort((a, b) => String(b.closedAt || b.closeDate || "").localeCompare(String(a.closedAt || a.closeDate || "")));
   const sel = entries.find(e => e.id === pick) || null;
+  // BY MONTH AND WEEK (30 Dec 2026, as the Trade Journal page lists them): weeks fold, so a long period stays short.
+  const groups = groupTrades(entries, { q });
+  const allWeeks = groups.flatMap(g => g.weeks.map(w => w.key));
+  const shownCount = groups.reduce((a, g) => a + g.n, 0);
+  const openSet = open || new Set(q || shownCount <= 25 ? allWeeks : allWeeks.slice(0, 1));
+  const isOpen = (k) => openSet.has(k);
+  const flip = (k) => setOpen(() => { const x = new Set(openSet); if (x.has(k)) x.delete(k); else x.add(k); return x; });
+  const allOpen = allWeeks.length > 0 && allWeeks.every(isOpen);
   const pill = (on) => ({ fontSize: 12.5, fontWeight: 700, padding: "6px 11px", borderRadius: 999, cursor: "pointer", border: "1.5px solid " + C.bdr, background: on ? C.text : "transparent", color: on ? C.surf : C.text });
   const th = { ...LBL, textAlign: "left", padding: "4px 8px", whiteSpace: "nowrap" };
   const td = { padding: "6px 8px", fontSize: 13, borderTop: "1px solid " + C.bdr, whiteSpace: "nowrap", verticalAlign: "top" };
@@ -141,8 +186,9 @@ function JournalPanel({ lockKind = null }) {
         )}
         {!lockKind && <>
           <span style={{ width: 10 }} />
-          <button style={pill(!kind)} onClick={() => choose(setKind)(null)}>All kinds</button>
-          {Object.entries(KIND_LABEL).map(([k, l]) => <button key={k} id={`j-kind-${k}`} style={pill(kind === k)} onClick={() => choose(setKind)(k)}>{l}</button>)}
+          <button style={pill(!kindSet.size)} onClick={() => { setLoading(true); setOpen(null); setKindSet(new Set()); }}>All kinds</button>
+          {Object.entries(KIND_LABEL).map(([k, l]) => <button key={k} id={`j-kind-${k}`} aria-pressed={kindOn(k)} title={kindOn(k) ? `Leave ${l.toLowerCase()} trades out` : `Add ${l.toLowerCase()} trades back`} style={{ ...pill(!!kindSet.size && kindSet.has(k)), ...(kindSet.size && !kindSet.has(k) ? { opacity: 0.5, textDecoration: "line-through" } : {}) }} onClick={() => toggleKind(k)}>{l}</button>)}
+          {kindSet.size > 0 && <span style={{ fontSize: 12, color: C.muted }}>{kindSet.size === 1 ? `${KIND_LABEL[[...kindSet][0]]} only` : `all but ${Object.keys(KIND_LABEL).filter(k => !kindSet.has(k)).map(k => KIND_LABEL[k].toLowerCase()).join(", ")}`}</span>}
         </>}
         <select value={scope} onChange={e => choose(setScope)(e.target.value)} style={{ ...IN, width: "auto", marginTop: 0, marginLeft: "auto" }}>
           <option value="all">Own and copy</option><option value="own">Own only</option><option value="copy">Copy only</option>
@@ -175,21 +221,30 @@ function JournalPanel({ lockKind = null }) {
       {d && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", gap: 12, alignItems: "start", minWidth: 0 }}>
           <Card style={{ minWidth: 0 }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
+              <input id="j-search" value={q} onChange={e => { setQ(e.target.value); setOpen(null); }} placeholder="Search symbol, trader, lesson, tag" autoComplete="off" style={{ ...IN, marginTop: 0, flex: "1 1 200px", width: "auto" }} />
+              {allWeeks.length > 1 && <button id="j-expand" style={BTN} onClick={() => setOpen(allOpen ? new Set() : new Set(allWeeks))}>{allOpen ? "Fold all" : "Expand all"}</button>}
+            </div>
             <div style={{ overflowX: "auto" }}>
               <table style={{ borderCollapse: "collapse", width: "100%" }}>
                 <thead><tr><th style={th}>Closed</th><th style={th}>Trade</th><th style={{ ...th, textAlign: "right" }}>P&amp;L, USD</th><th style={{ ...th, textAlign: "right" }}>R</th><th style={th}>Lesson</th></tr></thead>
-                <tbody>{entries.map(e => (
-                  <tr key={e.id} onClick={() => setPick(e.id)} style={{ cursor: "pointer", background: sel?.id === e.id ? alpha(C.blue, 0x12) : "transparent", boxShadow: sel?.id === e.id ? `inset 3px 0 ${C.blue}` : "none" }}>
-                    <td style={{ ...td, color: C.mid }}>{String(e.closeDate || e.closedAt || "").slice(5, 10)}</td>
-                    <td style={{ ...td, whiteSpace: "normal" }}><b>{e.contract || e.structure || e.symbol}</b>
-                      <div style={{ fontSize: 11.5, color: C.muted }}>{KIND_LABEL[e.kind] || e.kind}{e.copy ? ` · copy${e.from ? ` of ${e.from}` : ""}` : ""}{e.provisional ? " · today, unconfirmed" : ""}</div></td>
-                    <td style={{ ...tdn, color: tone(e.pnlUsd ?? e.pnl) }}>{e.pnlUsd != null ? usd(e.pnlUsd) : "—"}{e.ccy && e.ccy !== "USD" && <div style={{ fontSize: 11, color: C.muted }}>{native(e.pnl, e.ccy)}</div>}</td>
-                    <td style={{ ...tdn, color: tone(e.r) }}>{e.r == null ? "—" : `${e.r >= 0 ? "+" : "−"}${Math.abs(e.r).toFixed(1)}`}</td>
-                    <td style={{ ...td, whiteSpace: "normal", color: e.lesson ? C.text : C.muted, fontSize: 12.5, maxWidth: 260 }}>{e.lesson || "—"}</td>
-                  </tr>
-                ))}</tbody>
+                {groups.map(g => (
+                  <tbody key={g.month}>
+                    <tr><td colSpan={5} style={{ padding: "12px 8px 6px", background: C.inset, borderTop: "1px solid " + C.bdr }}>
+                      <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+                        <b style={{ fontSize: 13.5 }}>{monthName(g.month)}</b>
+                        <span style={{ fontSize: 12, color: C.muted }}>{g.n} trade{g.n === 1 ? "" : "s"} · {pctOr(g.winRate)} won</span>
+                        <b style={{ marginLeft: "auto", fontSize: 13.5, color: tone(g.net), fontVariantNumeric: "tabular-nums" }}>{usd(g.net)}</b>
+                      </div>
+                    </td></tr>
+                    {g.weeks.map(w => (
+                      <WeekRows key={w.key} w={w} open={isOpen(w.key)} onFlip={() => flip(w.key)} sel={sel} onPick={setPick} td={td} tdn={tdn} />
+                    ))}
+                  </tbody>
+                ))}
               </table>
               {!entries.length && <div style={{ fontSize: 13, color: C.muted, padding: 8 }}>No closed trades in this period.</div>}
+              {entries.length > 0 && !groups.length && <div style={{ fontSize: 13, color: C.muted, padding: 8 }}>No trade matches “{q}”.</div>}
             </div>
           </Card>
           <Card style={{ position: "sticky", top: 12, minWidth: 0 }}>
@@ -286,6 +341,93 @@ function SleeveEditor({ sleeves, onSaved }) {
   );
 }
 
+// THE EQUITY CURVE, as the Trade Journal page draws it (lib/dayTradeView.js equitySeries): own,
+// all, the smoothed median, every trade at the median, rule sets marked where they were adopted,
+// faint month edges, and each day's result in bars below. Lines switch on and off from the legend.
+const LINES = [
+  ["own", "Own (copy trades left out)", C.blue, undefined, 2.4],
+  ["med", "Own, smoothed median", C.lineMed, "8 5", 2.2],
+  ["mtr", "Own, every trade at median", C.lineMtr, "1 6", 2.8],
+  ["all", "All trades", C.muted, undefined, 1.6],
+];
+const LINE_HELP = {
+  med: "Own P&L smoothed with a rolling median of trading days, then lightly averaged: the trend without one-day spikes and drops. The last few days are provisional.",
+  mtr: "Your own trades re-run as if every one had earned your median own trade. Flat or falling while the solid line climbs means the result rests on a few outsized winners.",
+};
+const readHidden = () => { try { const a = JSON.parse(localStorage.getItem("dvcap:day:hide") || "[]"); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); } };
+const shortDay = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+function EquityTip({ active, payload, fmt, hidden }) {
+  if (!active || !payload?.length) return null;
+  const p = payload[0].payload, row = (k, l, val) => (hidden.has(k) || val == null ? null : <div key={k} style={{ display: "flex", justifyContent: "space-between", gap: 14 }}><span style={{ color: C.mid }}>{l}</span><b style={{ color: tone(val) }}>{fmt(val)}</b></div>);
+  return (
+    <div style={{ background: C.surf, border: "1px solid " + C.bdr, borderRadius: 10, padding: "8px 10px", fontSize: 12, minWidth: 180 }}>
+      <div style={{ fontWeight: 800, marginBottom: 4 }}>{shortDay(p.date)} {p.date.slice(0, 4)}</div>
+      {row("own", "Own, cumulative", p.own)}{row("med", "Own, smoothed", p.med)}{row("mtr", "At median trade", p.mtr)}{row("all", "All, cumulative", p.all)}
+      {p.day != null && <div style={{ display: "flex", justifyContent: "space-between", gap: 14 }}><span style={{ color: C.mid }}>That day</span><b style={{ color: tone(p.day) }}>{fmt(p.day)}</b></div>}
+      <div style={{ marginTop: 5, paddingTop: 5, borderTop: "1px solid " + C.bdr, color: C.muted, fontSize: 11.5, maxWidth: 240 }}>{p.trades} trade{p.trades === 1 ? "" : "s"}{p.names.length ? ` · ${p.names.join(", ")}` : ""}{p.copy ? " · includes copy" : ""}</div>
+    </div>
+  );
+}
+
+function EquityCard({ entries, ruleSets, sleeves, has, unit, setUnit }) {
+  const [hidden, setHidden] = useState(readHidden);
+  const u = has ? unit : "usd";
+  const q = useMemo(() => equitySeries(entries, { from: RECORD_START, today: nyToday(), sleeves, unit: u, ruleSets }), [entries, sleeves, u, ruleSets]);
+  const [uLabel, , , uTick, uFmt] = UNITS[u];
+  const toggle = (k) => setHidden(h => { const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); try { localStorage.setItem("dvcap:day:hide", JSON.stringify([...n])); } catch { /* private window */ } return n; });
+  const lines = LINES.filter(([k]) => !(k === "med" && !q.medWindow) && !(k === "mtr" && q.medTrade == null) && !(k === "all" && !q.hasCopy));
+  const last = q.pts.at(-1)?.date;
+  const upill = (on) => ({ fontSize: 11.5, fontWeight: 700, padding: "3px 9px", borderRadius: 999, cursor: "pointer", border: "1.5px solid " + C.bdr, background: on ? C.text : "transparent", color: on ? C.surf : C.text });
+  const lg = (on) => ({ border: 0, background: "transparent", padding: "2px 6px", borderRadius: 6, cursor: "pointer", color: C.mid, fontSize: 12, display: "inline-flex", alignItems: "center", gap: 6, opacity: on ? 1 : 0.4, textDecoration: on ? "none" : "line-through" });
+  return (
+    <Card>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+        <SLabel>Equity curve · day trades, {uLabel}</SLabel>
+        {has && <span style={{ display: "flex", gap: 4 }}>{Object.entries(UNITS).map(([k, [l]]) => <button key={k} id={`day-unit-${k}`} style={upill(unit === k)} onClick={() => setUnit(k)}>{k === "pct" ? "%" : l}</button>)}</span>}
+      </div>
+      <div role="group" aria-label="Lines shown" style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center", margin: "2px 0 6px" }}>
+        {lines.map(([k, l, col, dash]) => (
+          <button key={k} type="button" aria-pressed={!hidden.has(k)} title={LINE_HELP[k] || "Show or hide"} onClick={() => toggle(k)} style={lg(!hidden.has(k))}>
+            <svg width="16" height="4" aria-hidden="true"><line x1="0" x2="16" y1="2" y2="2" stroke={col} strokeWidth="3" strokeDasharray={dash ? (k === "mtr" ? "1 4" : "5 3") : undefined} strokeLinecap="round" /></svg>
+            {k === "med" ? `${l} (${q.medWindow}-day)` : k === "mtr" ? `${l} (${uFmt(q.medTrade)})` : l}
+          </button>
+        ))}
+        {q.rules.length > 0 && <span style={{ fontSize: 12, color: C.mid, display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 6px" }}><svg width="16" height="4" aria-hidden="true"><line x1="0" x2="16" y1="2" y2="2" stroke={C.amber} strokeWidth="2" strokeDasharray="3 3" /></svg>Rule set adopted</span>}
+      </div>
+      <div style={{ height: 260 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={q.pts} syncId="day-eq" margin={{ left: 0, right: 12, top: q.rules.length ? 34 : 8, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={C.bdr} vertical={false} />
+            {q.rules.map((r, k) => k % 2 === 0 ? <ReferenceArea key={`b${r.n}`} x1={r.at} x2={q.rules[k + 1]?.at || last} fill={C.inset} fillOpacity={0.55} ifOverflow="extendDomain" /> : null)}
+            {q.months.map(d => <ReferenceLine key={`m${d}`} x={d} stroke={C.muted} strokeOpacity={0.25} />)}
+            <XAxis dataKey="date" tick={{ fontSize: 10, fill: C.lbl }} minTickGap={40} tickFormatter={shortDay} />
+            <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={56} tickFormatter={uTick} />
+            <ReferenceLine y={0} stroke={C.bdrMd} />
+            {q.rules.map((r, k) => <ReferenceLine key={`r${r.n}`} x={r.at} stroke={C.amber} strokeDasharray="3 4"
+              label={{ value: `${r.n} · ${r.name}`.slice(0, 30), position: "top", fill: C.amber, fontSize: 10, fontWeight: 700, dy: k % 2 ? -14 : 0 }} />)}
+            <Tooltip content={<EquityTip fmt={uFmt} hidden={hidden} />} />
+            {lines.filter(([k]) => !hidden.has(k)).map(([k, , col, dash, w]) => <Line key={k} type="monotone" dataKey={k} stroke={col} strokeWidth={w} strokeDasharray={dash} strokeLinecap="round" dot={false} isAnimationActive={false} connectNulls />)}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+      <div style={{ height: 70, marginTop: 4 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={q.pts} syncId="day-eq" margin={{ left: 0, right: 12, top: 0, bottom: 0 }}>
+            <XAxis dataKey="date" hide />
+            <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={56} tickFormatter={uTick} tickCount={3} />
+            <ReferenceLine y={0} stroke={C.bdrMd} />
+            {q.rules.map(r => <ReferenceLine key={`rb${r.n}`} x={r.at} stroke={C.amber} strokeDasharray="3 4" />)}
+            <Tooltip content={<EquityTip fmt={uFmt} hidden={hidden} />} />
+            <Bar dataKey="day" isAnimationActive={false} radius={[2, 2, 2, 2]}>{q.pts.map(p => <Cell key={p.date} fill={(p.day ?? 0) >= 0 ? C.green : C.red} />)}</Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4 }}>Bars: each day&apos;s own result. Rule sets come from the journal&apos;s rule sets.</div>
+    </Card>
+  );
+}
+
 function DayTradePanel() {
   const [res, setRes] = useState({ d: null, err: null });
   const [sleeves, setSleeves] = useState(null);
@@ -301,10 +443,8 @@ function DayTradePanel() {
   if (res.err) return <Card><SLabel>{title}</SLabel><div style={{ fontSize: 13, color: C.amber }}>{res.err}</div></Card>;
   if (!v) return <Card><SLabel>{title}</SLabel><div style={{ fontSize: 13, color: C.muted }}>Loading the day trades…</div></Card>;
   const t = v.total, m = v.month, dd = v.drawdown, sn = v.sleeveNow, has = v.hasSleeves;
-  const [uLabel, uKey, ddKey, uTick, uFmt] = UNITS[has ? unit : "usd"];
   const th = { ...LBL, textAlign: "right", padding: "4px 10px 4px 0", whiteSpace: "nowrap" };
   const td = { textAlign: "right", fontSize: 12.5, padding: "5px 10px 5px 0", fontVariantNumeric: "tabular-nums", borderTop: "1px solid " + C.bdr, whiteSpace: "nowrap" };
-  const upill = (on) => ({ fontSize: 11.5, fontWeight: 700, padding: "3px 9px", borderRadius: 999, cursor: "pointer", border: "1.5px solid " + C.bdr, background: on ? C.text : "transparent", color: on ? C.surf : C.text });
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
       <Card>
@@ -330,36 +470,7 @@ function DayTradePanel() {
         ]} />
       </Card>
       <SleeveEditor key={(sleeves || []).map(x => x.from + x.capital + x.riskPct).join("|")} sleeves={sleeves || []} onSaved={setSleeves} />
-      {v.curve.length > 1 && (
-        <Card>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-            <SLabel>Cumulative · day trades, {uLabel}</SLabel>
-            {has && <span style={{ display: "flex", gap: 4 }}>{Object.entries(UNITS).map(([k, [l]]) => <button key={k} id={`day-unit-${k}`} style={upill(unit === k)} onClick={() => setUnit(k)}>{k === "pct" ? "%" : l}</button>)}</span>}
-          </div>
-          <div style={{ height: 220 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={v.curve} margin={{ left: 0, right: 12, top: 6, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={C.bdr} />
-                <XAxis dataKey="date" tick={{ fontSize: 10, fill: C.lbl }} minTickGap={40} />
-                <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={56} tickFormatter={uTick} />
-                <ReferenceLine y={0} stroke={C.muted} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid " + C.bdr }} formatter={(x) => [uFmt(x), "Cumulative"]} />
-                <Line type="monotone" dataKey={uKey} stroke={C.blue} dot={false} strokeWidth={2} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-          <div style={{ height: 80, marginTop: 6 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={v.curve} margin={{ left: 0, right: 12, top: 0, bottom: 0 }}>
-                <XAxis dataKey="date" hide />
-                <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={56} domain={["auto", 0]} tickFormatter={uTick} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid " + C.bdr }} formatter={(x) => [uFmt(x), "Below the peak"]} />
-                <Area type="monotone" dataKey={ddKey} stroke={C.red} fill={alpha(C.red, 0x22)} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-      )}
+      {v.curve.length > 1 && <EquityCard entries={res.d.entries || []} ruleSets={res.d.ruleSets || []} sleeves={sleeves || []} has={has} unit={unit} setUnit={setUnit} />}
       {v.months.length > 0 && (
         <Card>
           <SLabel>By month · day trades</SLabel>
