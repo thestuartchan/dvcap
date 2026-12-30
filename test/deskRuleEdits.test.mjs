@@ -31,8 +31,9 @@ eq('dvcap\'s edit wins over the Desk\'s old copy', zzs.rules.find(r => r.id === 
 eq('a rule deleted in dvcap does not come back', zzs.rules.some(r => r.id === 'stop'), false);
 eq('a rule only the Desk has is taken', zzs.rules.some(r => r.id === 'new'), true);
 eq('a dvcap-only position is kept; the watch list is the Desk\'s', [m.positions.some(p => p.dvcapId === 'ZZT-c9'), m.watch, m.home], [true, ['ZZW', 'ZZV'], 'dvcap']);
-eq('before dvcap is home, a push replaces as it always did', mergeDeskPush(desk, push), push);
-eq('no stored copy: the push as sent', mergeDeskPush(null, push), push);
+eq('no rule edited in dvcap yet: the merge is the push itself, now marked home dvcap', mergeDeskPush(desk, push), { ...push, home: 'dvcap', rulesAt: null });
+eq('no stored copy: the push as sent, home dvcap', mergeDeskPush(null, push), { ...push, home: 'dvcap' });
+eq('read back: dvcap is home even before any drawer edit', deskRulesView(desk).home, 'dvcap');
 
 // ── read back ──
 const v = deskRulesView(m);
