@@ -218,57 +218,133 @@ function JournalPanel({ lockKind = null }) {
   );
 }
 
-// DAY TRADING, ITS OWN VIEW (29 Dec 2026): the journal's day trades since the record start, in USD
-// (lib/dayTradeView.js): headline figures, the P&L curve and its drawdown, month by month.
+// DAY TRADING, ITS OWN VIEW (29 Dec 2026): the journal's day trades since the record start
+// (lib/dayTradeView.js), in USD, in R on the sleeve's 1R of each day, and in % on the sleeve's
+// capital, chained (lib/daySleeve.js; the dated sleeve is edited here, ?book2=sleeve).
 const kTick = (x) => (x === 0 ? "$0" : `${x < 0 ? "−" : ""}$${Math.abs(Math.round(x / 1000))}k`);
 const pctOr = (x) => (x == null ? "—" : `${Math.round(x * 100)}%`);
-const rOf = (x, d = 2) => (x == null ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(d)}R`);
+const sPct = (x, d = 1) => (x == null ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(d)}%`);
+const sR = (x, d = 1) => (x == null ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(d)}R`);
+const plain = (x) => (x == null ? "—" : `$${Math.round(x).toLocaleString("en-US")}`);
+const UNITS = { usd: ["USD", "cum", "dd", kTick, (x) => usd(x)], pct: ["% on the sleeve", "cumPct", "ddPct", (x) => sPct(x, 0), (x) => sPct(x)], r: ["R", "cumR", "ddR", (x) => sR(x, 0), (x) => sR(x)] };
+
+async function fetchSleeve() {
+  try { const r = await fetch("/api/flex-sync?book2=sleeve", { credentials: "include" }); const j = await r.json().catch(() => null); return j?.ok ? j.sleeves || [] : null; }
+  catch { return null; }
+}
+
+// The dated sleeve: from which day day trading ran on how much, and what share of it 1R risked.
+function SleeveEditor({ sleeves, onSaved }) {
+  const blank = { from: "", capital: "", risk: "" };
+  const [rows, setRows] = useState(() => (sleeves.length ? sleeves.map(x => ({ from: x.from, capital: String(x.capital), risk: String(+(x.riskPct * 100).toFixed(3)) })) : [{ ...blank, from: RECORD_START }]));
+  const [open, setOpen] = useState(!sleeves.length);
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const set = (i, k, val) => setRows(rs => rs.map((r, j) => (j === i ? { ...r, [k]: val } : r)));
+  const save = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      const body = { sleeves: rows.filter(r => r.from || r.capital || r.risk).map(r => ({ from: r.from, capital: Number(String(r.capital).replace(/[$,\s]/g, "")), riskPct: Number(r.risk) / 100 })) };
+      const res = await fetch("/api/flex-sync?book2=sleeve", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const j = await res.json().catch(() => null);
+      if (!j?.ok) throw new Error(j?.why || "the sleeve was not saved");
+      setMsg({ ok: true, text: "Saved" }); setOpen(false); onSaved(j.sleeves);
+    } catch (err) { setMsg({ ok: false, text: String(err.message || err) }); }
+    setBusy(false);
+  };
+  return (
+    <Card>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+        <SLabel>Day-trading sleeve · notional capital, dated</SLabel>
+        {!open && <button id="sleeve-edit" style={BTN} onClick={() => setOpen(true)}>Edit</button>}
+      </div>
+      {!open ? (
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 12.5 }}>
+          {sleeves.map(x => <span key={x.from} style={{ padding: "4px 10px", borderRadius: 8, border: "1px solid " + C.bdr, background: C.surf }}><b>from {x.from}</b> · {plain(x.capital)} · 1R {plain(x.capital * x.riskPct)} ({+(x.riskPct * 100).toFixed(2)}%)</span>)}
+        </div>
+      ) : (
+        <div style={{ display: "grid", gap: 8 }}>
+          {!sleeves.length && <div style={{ fontSize: 12.5, color: C.muted }}>Add a row for each time the sleeve changed. R and % need it; USD shows without it.</div>}
+          {rows.map((r, i) => (
+            <div key={i} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+              <label style={{ ...LBL, flex: "1 1 130px" }}>From<input type="date" value={r.from} min={RECORD_START} onChange={e => set(i, "from", e.target.value)} style={IN} /></label>
+              <label style={{ ...LBL, flex: "1 1 120px" }}>Capital, USD<input inputMode="numeric" value={r.capital} onChange={e => set(i, "capital", e.target.value)} placeholder="e.g. 100000" style={IN} /></label>
+              <label style={{ ...LBL, flex: "0 1 90px" }}>1R, % of it<input inputMode="decimal" value={r.risk} onChange={e => set(i, "risk", e.target.value)} placeholder="e.g. 1" style={IN} /></label>
+              <span style={{ fontSize: 12.5, color: C.mid, flex: "0 1 110px", paddingBottom: 6 }}>1R {Number(r.capital) > 0 && Number(r.risk) > 0 ? plain(Number(String(r.capital).replace(/[$,\s]/g, "")) * Number(r.risk) / 100) : "—"}</span>
+              <button style={{ ...BTN, padding: "5px 8px" }} onClick={() => setRows(rs => rs.filter((_, j) => j !== i))} aria-label="Remove row">✕</button>
+            </div>
+          ))}
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <button style={BTN} onClick={() => setRows(rs => [...rs, { ...blank }])}>Add a row</button>
+            <button id="sleeve-save" style={{ ...BTN, background: C.text, color: C.surf }} disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</button>
+            {sleeves.length > 0 && <button style={BTN} onClick={() => setOpen(false)}>Cancel</button>}
+          </div>
+        </div>
+      )}
+      {msg && <div style={{ fontSize: 12, fontWeight: 700, marginTop: 6, color: msg.ok ? C.green : C.red }}>{msg.text}</div>}
+    </Card>
+  );
+}
+
 function DayTradePanel() {
   const [res, setRes] = useState({ d: null, err: null });
+  const [sleeves, setSleeves] = useState(null);
+  const [unit, setUnit] = useState("usd");
   useEffect(() => {
     let off = false;
     fetchJournal({ range: [RECORD_START, nyToday()], kind: "day", scope: "all" }).then(r => { if (!off) setRes(r); });
+    fetchSleeve().then(x => { if (!off) setSleeves(x || []); });
     return () => { off = true; };
   }, []);
-  const v = useMemo(() => (res.d ? dayTradeView(res.d.entries || [], { from: RECORD_START, today: nyToday() }) : null), [res.d]);
-  const title = `Day trading · USD, since ${RECORD_LABEL}`;
+  const v = useMemo(() => (res.d && sleeves ? dayTradeView(res.d.entries || [], { from: RECORD_START, today: nyToday(), sleeves }) : null), [res.d, sleeves]);
+  const title = `Day trading · since ${RECORD_LABEL}`;
   if (res.err) return <Card><SLabel>{title}</SLabel><div style={{ fontSize: 13, color: C.amber }}>{res.err}</div></Card>;
   if (!v) return <Card><SLabel>{title}</SLabel><div style={{ fontSize: 13, color: C.muted }}>Loading the day trades…</div></Card>;
-  const t = v.total, m = v.month, dd = v.drawdown;
+  const t = v.total, m = v.month, dd = v.drawdown, sn = v.sleeveNow, has = v.hasSleeves;
+  const [uLabel, uKey, ddKey, uTick, uFmt] = UNITS[has ? unit : "usd"];
   const th = { ...LBL, textAlign: "right", padding: "4px 10px 4px 0", whiteSpace: "nowrap" };
   const td = { textAlign: "right", fontSize: 12.5, padding: "5px 10px 5px 0", fontVariantNumeric: "tabular-nums", borderTop: "1px solid " + C.bdr, whiteSpace: "nowrap" };
+  const upill = (on) => ({ fontSize: 11.5, fontWeight: 700, padding: "3px 9px", borderRadius: 999, cursor: "pointer", border: "1.5px solid " + C.bdr, background: on ? C.text : "transparent", color: on ? C.surf : C.text });
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
       <Card>
         <SLabel>{title}</SLabel>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 14, marginBottom: 12 }}>
-          <Tile label="Net P&L" value={usd(t.net)} col={tone(t.net)} sub={`${t.n} trades · ${t.days} days`} />
-          <Tile label={`This month${m ? ` · ${m.month}` : ""}`} value={m ? usd(m.net) : "—"} col={tone(m?.net)} sub={m ? `${m.n} trades · ${pctOr(m.winRate)} won` : "no day trades yet"} />
+          <Tile label="Net P&L, USD" value={usd(t.net)} col={tone(t.net)} sub={has ? `${sR(t.rNet)} · ${sPct(t.pct)} on the sleeve` : `${t.n} trades · ${t.days} days`} />
+          <Tile label={`This month${m ? ` · ${m.month}` : ""}`} value={m ? usd(m.net) : "—"} col={tone(m?.net)} sub={m ? (has ? `${sPct(m.pct)} · ${sR(m.rNet)} · ${m.n} trades` : `${m.n} trades · ${pctOr(m.winRate)} won`) : "no day trades yet"} />
+          {has && <Tile label="Return on the sleeve" value={sPct(t.pct)} col={tone(t.pct)} sub={sn ? `now ${plain(sn.capital)} · 1R ${plain(sn.oneR)} (${+(sn.riskPct * 100).toFixed(2)}%)` : "chained, day by day"} />}
           <Tile label="Win rate" value={pctOr(t.winRate)} sub={`${t.won} won · ${t.lost} lost`} />
           <Tile label="Avg win / loss" value={`${usd(t.avgWin)} / ${usd(t.avgLoss)}`} sub={`profit factor ${t.pf ?? "—"}`} />
-          <Tile label="R" value={t.avgR == null ? "—" : `${rOf(t.avgR)} avg`} col={tone(t.avgR)} sub={t.totalR == null ? "" : `${rOf(t.totalR, 1)} total`} />
-          <Tile label="Max drawdown" value={usd(dd.max)} col={dd.max ? C.red : undefined} sub={dd.from ? `${dd.from} → ${dd.to}` : "none"} />
+          {has && <Tile label="R per trade" value={sR(t.rAvg, 2)} col={tone(t.rAvg)} sub={`${sR(t.rPerDay, 2)} per day`} />}
+          <Tile label="Max drawdown" value={usd(dd.max)} col={dd.max ? C.red : undefined} sub={has ? `${sPct(dd.maxPct)} · ${sR(dd.maxR)}` : (dd.from ? `${dd.from} → ${dd.to}` : "none")} />
         </div>
         <Explainer rows={[
           ["Per day", `${usd(t.perDay)} avg · ${t.greenDays} of ${t.days} days green · best ${usd(t.bestDay)} · worst ${usd(t.worstDay)}`],
-          ["Now", `${dd.now ? `${usd(dd.now)} below the peak of ${usd(dd.peak)}` : "at the peak"} · ${v.streak ? `${Math.abs(v.streak)} ${v.streak > 0 ? "green" : "red"} day${Math.abs(v.streak) === 1 ? "" : "s"} in a row` : "no streak"}`],
-          ["Counts", "closed day trades in the journal (opened and shut the same day), by New York close date, in USD"],
+          ["Now", `${dd.now ? `${usd(dd.now)} below the peak of ${usd(dd.peak)}` : "at the peak"} · ${v.streak ? `${Math.abs(v.streak)} ${v.streak > 0 ? "green" : "red"} day${Math.abs(v.streak) === 1 ? "" : "s"} in a row` : "no streak"}${dd.from ? ` · worst drop ${dd.from} → ${dd.to}` : ""}`],
+          ["R", "each trade's P&L ÷ the 1R of the sleeve that day (capital × risk %)"],
+          ["%", "each day's P&L ÷ the sleeve's capital that day, chained; a new sleeve is a new base, never a return"],
+          ["Counts", "closed day trades in the journal (opened and shut the same day), by New York close date"],
           ["Not in it", "holds, swings, hedges, income, interest and fees outside the trades: those are in Whole account"],
+          ...(has && t.noSleeve ? [["No sleeve", `${t.noSleeve} trade${t.noSleeve === 1 ? "" : "s"} before the first sleeve row: in USD only`, C.amber]] : []),
           ...(v.unconverted ? [["Left out", `${v.unconverted} day trade${v.unconverted === 1 ? "" : "s"} with no USD rate`, C.amber]] : []),
         ]} />
       </Card>
+      <SleeveEditor key={(sleeves || []).map(x => x.from + x.capital + x.riskPct).join("|")} sleeves={sleeves || []} onSaved={setSleeves} />
       {v.curve.length > 1 && (
         <Card>
-          <SLabel>Cumulative P&amp;L, USD · day trades</SLabel>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+            <SLabel>Cumulative · day trades, {uLabel}</SLabel>
+            {has && <span style={{ display: "flex", gap: 4 }}>{Object.entries(UNITS).map(([k, [l]]) => <button key={k} id={`day-unit-${k}`} style={upill(unit === k)} onClick={() => setUnit(k)}>{k === "pct" ? "%" : l}</button>)}</span>}
+          </div>
           <div style={{ height: 220 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={v.curve} margin={{ left: 0, right: 12, top: 6, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={C.bdr} />
                 <XAxis dataKey="date" tick={{ fontSize: 10, fill: C.lbl }} minTickGap={40} />
-                <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={56} tickFormatter={kTick} />
+                <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={56} tickFormatter={uTick} />
                 <ReferenceLine y={0} stroke={C.muted} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid " + C.bdr }} formatter={(x, k) => [usd(x), k === "cum" ? "Cumulative" : "Day"]} />
-                <Line type="monotone" dataKey="cum" stroke={C.blue} dot={false} strokeWidth={2} />
+                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid " + C.bdr }} formatter={(x) => [uFmt(x), "Cumulative"]} />
+                <Line type="monotone" dataKey={uKey} stroke={C.blue} dot={false} strokeWidth={2} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -276,9 +352,9 @@ function DayTradePanel() {
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={v.curve} margin={{ left: 0, right: 12, top: 0, bottom: 0 }}>
                 <XAxis dataKey="date" hide />
-                <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={56} domain={["auto", 0]} tickFormatter={kTick} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid " + C.bdr }} formatter={(x) => [usd(x), "Below the peak"]} />
-                <Area type="monotone" dataKey="dd" stroke={C.red} fill={alpha(C.red, 0x22)} />
+                <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={56} domain={["auto", 0]} tickFormatter={uTick} />
+                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid " + C.bdr }} formatter={(x) => [uFmt(x), "Below the peak"]} />
+                <Area type="monotone" dataKey={ddKey} stroke={C.red} fill={alpha(C.red, 0x22)} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -286,23 +362,24 @@ function DayTradePanel() {
       )}
       {v.months.length > 0 && (
         <Card>
-          <SLabel>By month · day trades, USD</SLabel>
+          <SLabel>By month · day trades</SLabel>
           <div style={{ overflowX: "auto" }}>
             <table style={{ borderCollapse: "collapse", width: "100%" }}>
-              <thead><tr><th style={{ ...th, textAlign: "left" }}>Month</th><th style={th}>Net</th><th style={th}>Trades</th><th style={th}>Won</th><th style={th}>Avg win</th><th style={th}>Avg loss</th><th style={th}>PF</th><th style={th}>R</th><th style={th}>Green days</th><th style={th}>Best day</th><th style={th}>Worst day</th></tr></thead>
+              <thead><tr><th style={{ ...th, textAlign: "left" }}>Month</th><th style={th}>Net, USD</th>{has && <><th style={th}>%</th><th style={th}>R</th></>}<th style={th}>Trades</th><th style={th}>Won</th><th style={th}>Avg win</th><th style={th}>Avg loss</th><th style={th}>PF</th><th style={th}>Green days</th><th style={th}>Best day</th><th style={th}>Worst day</th>{has && <th style={th}>Sleeve · 1R</th>}</tr></thead>
               <tbody>{[...v.months].reverse().map(r => (
                 <tr key={r.month}>
                   <td style={{ ...td, textAlign: "left", fontWeight: 800 }}>{r.month}</td>
                   <td style={{ ...td, color: tone(r.net), fontWeight: 700 }}>{usd(r.net)}</td>
+                  {has && <><td style={{ ...td, color: tone(r.pct), fontWeight: 700 }}>{sPct(r.pct)}</td><td style={{ ...td, color: tone(r.rNet) }}>{sR(r.rNet)}</td></>}
                   <td style={td}>{r.n}</td>
                   <td style={td}>{pctOr(r.winRate)}</td>
                   <td style={{ ...td, color: C.green }}>{usd(r.avgWin)}</td>
                   <td style={{ ...td, color: C.red }}>{usd(r.avgLoss)}</td>
                   <td style={td}>{r.pf ?? "—"}</td>
-                  <td style={{ ...td, color: tone(r.totalR) }}>{r.totalR == null ? "—" : rOf(r.totalR, 1)}</td>
                   <td style={td}>{r.greenDays} / {r.days}</td>
                   <td style={{ ...td, color: tone(r.bestDay) }}>{usd(r.bestDay)}</td>
                   <td style={{ ...td, color: tone(r.worstDay) }}>{usd(r.worstDay)}</td>
+                  {has && <td style={{ ...td, color: C.mid }}>{r.sleeve ? `${kTick(r.sleeve)} · ${plain(r.oneR)}` : "—"}</td>}
                 </tr>
               ))}</tbody>
             </table>

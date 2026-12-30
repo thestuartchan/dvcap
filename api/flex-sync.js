@@ -172,6 +172,7 @@ import { uwHistoryRoute } from '../lib/uwHistory.js';
 import { headlinesRoute } from '../lib/weekendHeadlines.js';
 import { journalOrdersFromFlex } from '../lib/dayTradeJournal.js';
 import { buildFromStatement, keepTodayOrders, readTradeJournal, putNote } from '../lib/journalBook.js';
+import { DAY_SLEEVE_KEY, validateSleeves } from '../lib/daySleeve.js';
 import { readJournal } from '../lib/journalStore.js';
 import { kvSetNxEx } from '../lib/kv.js';
 import HOLIDAYS from '../data/holidays.json' with { type: 'json' };
@@ -1015,6 +1016,23 @@ export default async function handler(req, res) {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
       return res.status(200).json(await putNote(body));
     } catch { console.error('book2 note failed'); return res.status(200).json({ ok: false, why: 'the note could not be saved' }); }
+  }
+  // ?book2=sleeve — the day-trading sleeve (lib/daySleeve.js): GET the dated rows, POST {sleeves} to
+  // replace them. Stu's notional capital; private, never cached.
+  if (String(req.query?.book2 ?? '') === 'sleeve') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      if (req.method === 'POST') {
+        const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+        const v = validateSleeves(body);
+        if (v.error) return res.status(200).json({ ok: false, why: v.error });
+        const doc = { sleeves: v.sleeves, at: new Date().toISOString() };
+        if (!(await kvSetJson(DAY_SLEEVE_KEY, doc))) return res.status(200).json({ ok: false, why: 'the sleeve could not be saved' });
+        return res.status(200).json({ ok: true, ...doc });
+      }
+      const doc = await kvGetJson(DAY_SLEEVE_KEY).catch(() => null);
+      return res.status(200).json({ ok: true, sleeves: Array.isArray(doc?.sleeves) ? doc.sleeves : [], at: doc?.at || null });
+    } catch { console.error('book2 sleeve failed'); return res.status(200).json({ ok: false, why: 'the sleeve could not be read' }); }
   }
   // ?book2=risk — the Book's Risk view (lib/bookRisk.js, lib/bookRiskFeed.js): allocation against
   // the regime's targets, exposure, and what the hedges pay in a drop. Private, never cached by the
