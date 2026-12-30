@@ -2,8 +2,9 @@
 // The account's time-weighted return from IBKR's daily NAV, deposits and withdrawals taken out, against
 // SPY's total return: tiles, the cumulative lines, the drawdown strip, the monthly table and what the
 // figures stand on. Private: read through the signed-in /api/flex-sync?perf=1.
-import { useEffect, useState } from "react";
-import { ResponsiveContainer, LineChart, Line, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+import { useEffect, useMemo, useState } from "react";
+import { ResponsiveContainer, ComposedChart, BarChart, Bar, Cell, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine, ReferenceArea } from "recharts";
+import { navTrends } from "../lib/dayTradeView.js";
 import { C } from "./theme.js";
 import { Card, SLabel, Explainer } from "./ui.jsx";
 import { BOOKS, booksFromSleeves } from "../lib/books.js";
@@ -20,6 +21,89 @@ function Stat({ label, value, color, sub }) {
       <div style={{ fontSize: 18, fontWeight: 800, color: color || C.text, fontVariantNumeric: "tabular-nums" }}>{value}</div>
       {sub && <div style={{ fontSize: 11, color: C.muted }}>{sub}</div>}
     </div>
+  );
+}
+
+// THE CUMULATIVE CURVE WITH THE JOURNAL'S TREND LINES (30 Dec 2026; lib/dayTradeView.js navTrends):
+// the book, its smoothed median, every day at the median day, SPY; rule sets marked where adopted,
+// faint month edges, each day's return as bars. Lines switch on and off from the legend.
+const NAV_LINES = [
+  ["book", null, C.blue, undefined, 2.4],
+  ["med", "Smoothed median", C.lineMed, "8 5", 2.2],
+  ["mtr", "Every day at median", C.lineMtr, "1 6", 2.8],
+  ["spy", "SPY total return", C.muted, undefined, 1.6],
+];
+const NAV_HELP = {
+  med: "The curve smoothed with a rolling median of trading days, then lightly averaged: the trend without one-day spikes and drops. The last few days are provisional.",
+  mtr: "The curve re-run as if every day had earned the median day. If the solid line climbs while this lags, a few big days made the result.",
+};
+const navHidden = () => { try { const a = JSON.parse(localStorage.getItem("dvcap:nav:hide") || "[]"); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); } };
+const dShort = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const pTick = (x) => `${x >= 0 ? "" : "−"}${Math.abs(Math.round(x * 100))}%`;
+
+function NavTip({ active, payload, hidden, label: who }) {
+  if (!active || !payload?.length) return null;
+  const p = payload[0].payload;
+  const row = (k, l, v) => (hidden.has(k) || v == null ? null : <div key={k} style={{ display: "flex", justifyContent: "space-between", gap: 14 }}><span style={{ color: C.mid }}>{l}</span><b style={{ color: tone(v) }}>{pct(v)}</b></div>);
+  return (
+    <div style={{ background: C.surf, border: "1px solid " + C.bdr, borderRadius: 10, padding: "8px 10px", fontSize: 12, minWidth: 180 }}>
+      <div style={{ fontWeight: 800, marginBottom: 4 }}>{dShort(p.date)} {p.date.slice(0, 4)}</div>
+      {row("book", who, p.book)}{row("med", "Smoothed", p.med)}{row("mtr", "At median day", p.mtr)}{row("spy", "SPY", p.spy)}
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 14 }}><span style={{ color: C.mid }}>That day</span><b style={{ color: tone(p.day) }}>{pct(p.day, 2)}</b></div>
+    </div>
+  );
+}
+
+function NavTrendCard({ curve, ruleSets, who }) {
+  const [hidden, setHidden] = useState(navHidden);
+  const q = useMemo(() => navTrends(curve, { ruleSets }), [curve, ruleSets]);
+  const toggle = (k) => setHidden(h => { const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); try { localStorage.setItem("dvcap:nav:hide", JSON.stringify([...n])); } catch { /* private window */ } return n; });
+  const lines = NAV_LINES.filter(([k]) => !(k === "med" && !q.medWindow) && !(k === "mtr" && q.medDay == null)).map(([k, l, ...rest]) => [k, l || who, ...rest]);
+  const last = q.pts.at(-1)?.date;
+  const lg = (on) => ({ border: 0, background: "transparent", padding: "2px 6px", borderRadius: 6, cursor: "pointer", color: C.mid, fontSize: 12, display: "inline-flex", alignItems: "center", gap: 6, opacity: on ? 1 : 0.4, textDecoration: on ? "none" : "line-through" });
+  if (q.pts.length < 2) return null;
+  return (
+    <Card>
+      <SLabel>Cumulative return, % · {who} vs SPY total return</SLabel>
+      <div role="group" aria-label="Lines shown" style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center", margin: "2px 0 6px" }}>
+        {lines.map(([k, l, col, dash]) => (
+          <button key={k} type="button" aria-pressed={!hidden.has(k)} title={NAV_HELP[k] || "Show or hide"} onClick={() => toggle(k)} style={lg(!hidden.has(k))}>
+            <svg width="16" height="4" aria-hidden="true"><line x1="0" x2="16" y1="2" y2="2" stroke={col} strokeWidth="3" strokeDasharray={dash ? (k === "mtr" ? "1 4" : "5 3") : undefined} strokeLinecap="round" /></svg>
+            {k === "med" ? `${l} (${q.medWindow}-day)` : k === "mtr" ? `${l} (${pct(q.medDay, 2)})` : l}
+          </button>
+        ))}
+        {q.rules.length > 0 && <span style={{ fontSize: 12, color: C.mid, display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 6px" }}><svg width="16" height="4" aria-hidden="true"><line x1="0" x2="16" y1="2" y2="2" stroke={C.amber} strokeWidth="2" strokeDasharray="3 3" /></svg>Rule set adopted</span>}
+      </div>
+      <div style={{ height: 240 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={q.pts} syncId={`nav-${who}`} margin={{ left: 0, right: 12, top: q.rules.length ? 34 : 8, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={C.bdr} vertical={false} />
+            {q.rules.map((r, k) => k % 2 === 0 ? <ReferenceArea key={`b${r.n}`} x1={r.at} x2={q.rules[k + 1]?.at || last} fill={C.inset} fillOpacity={0.55} ifOverflow="extendDomain" /> : null)}
+            {q.months.map(d => <ReferenceLine key={`m${d}`} x={d} stroke={C.muted} strokeOpacity={0.25} />)}
+            <XAxis dataKey="date" tick={{ fontSize: 10, fill: C.lbl }} minTickGap={40} tickFormatter={dShort} />
+            <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={48} tickFormatter={pTick} />
+            <ReferenceLine y={0} stroke={C.bdrMd} />
+            {q.rules.map((r, k) => <ReferenceLine key={`r${r.n}`} x={r.at} stroke={C.amber} strokeDasharray="3 4"
+              label={{ value: `${r.n} · ${r.name}`.slice(0, 30), position: "top", fill: C.amber, fontSize: 10, fontWeight: 700, dy: k % 2 ? -14 : 0 }} />)}
+            <Tooltip content={<NavTip hidden={hidden} label={who} />} />
+            {lines.filter(([k]) => !hidden.has(k)).map(([k, , col, dash, w]) => <Line key={k} type="monotone" dataKey={k} stroke={col} strokeWidth={w} strokeDasharray={dash} strokeLinecap="round" dot={false} isAnimationActive={false} connectNulls />)}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+      <div style={{ height: 70, marginTop: 4 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={q.pts} syncId={`nav-${who}`} margin={{ left: 0, right: 12, top: 0, bottom: 0 }}>
+            <XAxis dataKey="date" hide />
+            <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={48} tickFormatter={(x) => `${(x * 100).toFixed(0)}%`} tickCount={3} />
+            <ReferenceLine y={0} stroke={C.bdrMd} />
+            {q.rules.map(r => <ReferenceLine key={`rb${r.n}`} x={r.at} stroke={C.amber} strokeDasharray="3 4" />)}
+            <Tooltip content={<NavTip hidden={hidden} label={who} />} />
+            <Bar dataKey="day" isAnimationActive={false} radius={[2, 2, 2, 2]}>{q.pts.map(p => <Cell key={p.date} fill={(p.day ?? 0) >= 0 ? C.green : C.red} />)}</Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4 }}>Bars: each day&apos;s return. Drawdown is in the tiles above. Rule sets are edited in the By rule set card below.</div>
+    </Card>
   );
 }
 
@@ -60,7 +144,6 @@ export function PerformancePanel({ book = "account" }) {
   const m = d.month, y = d.ytd, inc = d.inception, rk = d.risk;
   // Jump days in months IBKR's own figure does not cover yet: the year and since-start cannot be trusted.
   const unchecked = (q.suspectDays || []).filter(x => !(raw.months || []).some(r => r.month === x.slice(0, 7) && r.bookSource === "IBKR"));
-  const chart = (d.curve || []).map(p => ({ date: p.date, Book: p.book == null ? null : +(p.book * 100).toFixed(2), SPY: p.spy == null ? null : +(p.spy * 100).toFixed(2), DD: p.dd == null ? null : +(p.dd * 100).toFixed(2) }));
   const th = { textAlign: "right", ...LBL, padding: "3px 10px 3px 0" };
   // Sleeve columns once any month has IBKR's per-instrument P&L; dollars, so they add up to the month.
   // BY BOOK (Book redesign B5): the sleeves rolled up into the five books (lib/books.js SLEEVE_BOOK).
@@ -82,33 +165,7 @@ export function PerformancePanel({ book = "account" }) {
         </div>
         {qualityGrid}
       </Card>
-      {chart.length > 1 && (
-        <Card>
-          <SLabel>Cumulative return, % · {pos ? "Position Book" : "whole account"} vs SPY total return</SLabel>
-          <div style={{ height: 220 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chart} margin={{ left: 0, right: 12, top: 6, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={C.bdr} />
-                <XAxis dataKey="date" tick={{ fontSize: 10, fill: C.lbl }} minTickGap={40} />
-                <YAxis tick={{ fontSize: 10, fill: C.lbl }} domain={["auto", "auto"]} width={44} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid " + C.bdr }} formatter={(v) => `${v}%`} />
-                <Line type="monotone" dataKey="Book" stroke={C.blue} dot={false} strokeWidth={2} />
-                <Line type="monotone" dataKey="SPY" stroke={C.muted} dot={false} strokeWidth={1.5} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-          <div style={{ height: 80, marginTop: 6 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chart} margin={{ left: 0, right: 12, top: 0, bottom: 0 }}>
-                <XAxis dataKey="date" hide />
-                <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={44} domain={["auto", 0]} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid " + C.bdr }} formatter={(v) => `${v}%`} />
-                <Area type="monotone" dataKey="DD" name="Drawdown" stroke={C.red} fill={C.rBg} strokeWidth={1} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-      )}
+      <NavTrendCard curve={d.curve || []} ruleSets={raw.ruleSets || []} who={pos ? "Position Book" : "Whole account"} />
       <Card>
         <SLabel>By month · benchmark: SPY total return{sl.length ? " · P&L by book in USD, IBKR's base currency ( · = month still open)" : ""}</SLabel>
         <div style={{ overflowX: "auto" }}>

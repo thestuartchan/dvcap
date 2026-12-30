@@ -264,7 +264,9 @@ export function buildBlocks(region, quotes, indices, macro, regime, cal, cross, 
 
   // Half-day heads-up: a region can span several exchanges, so flag whichever are on an
   // early-close session today (the Pre-Read fires pre-open, so this is a forward warning).
-  const halfEx = halfDayLabels([...quotes.map(q => q.sym), ...indices.map(q => q.sym)]);
+  // `now`, not the wall clock (30 Dec 2026: on a real HKEX half day the golden test, pinned to its own
+  // date, grew a HALF DAY line it never had).
+  const halfEx = halfDayLabels([...quotes.map(q => q.sym), ...indices.map(q => q.sym)], now);
   const halfDayNote = halfEx.length
     ? `🕐 **HALF DAY** — ${halfEx.join(', ')} ${halfEx.length === 1 ? 'closes' : 'close'} early today`
     : null;

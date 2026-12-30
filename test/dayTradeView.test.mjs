@@ -1,6 +1,6 @@
 // test/dayTradeView.test.mjs — day trading as its own view (lib/dayTradeView.js) and the sleeve
 // (lib/daySleeve.js). Made-up figures only.
-import { dayTradeView, equitySeries, medWindow, medianSmooth } from '../lib/dayTradeView.js';
+import { dayTradeView, equitySeries, medWindow, medianSmooth, navTrends } from '../lib/dayTradeView.js';
 import { validateSleeves, sleeveOn } from '../lib/daySleeve.js';
 let pass = 0, fail = 0;
 const eq = (n, g, w) => { const ok = JSON.stringify(g) === JSON.stringify(w); console.log(`${ok ? '✅' : '❌'} ${n}` + (ok ? '' : `  got ${JSON.stringify(g)} want ${JSON.stringify(w)}`)); ok ? pass++ : fail++; };
@@ -56,6 +56,15 @@ eq('no day trades: empty, not broken', [dayTradeView([], { today: '2026-07-03' }
   eq('curve in R: on each day\'s 1R', qr.pts.map(p => Math.round(p.own * 100) / 100), [2, 1.2, 5.2, 6.7, 6.2]);
   const qp = equitySeries(es, { from: '2026-06-01', today: '2026-07-03', sleeves: SL, unit: 'pct' });
   eq('curve in %: chained on each day\'s sleeve; no median trade', [Math.round(qp.pts[0].own * 1e4) / 1e4, qp.medTrade], [0.1, null]);
+}
+
+// The same trend lines on a return curve.
+{
+  const curve = [{ date: '2026-06-01', book: 0.01, spy: 0 }, { date: '2026-06-02', book: 0.0302, spy: 0.01 }, { date: '2026-07-01', book: 0.0199, spy: 0.02 }];
+  const n = navTrends(curve, { ruleSets: [{ date: '2026-06-02', name: 'Rule A' }] });
+  eq('returns: each day read back from the curve', n.pts.map(p => Math.round(p.day * 1e4) / 1e4), [0.01, 0.02, -0.01]);
+  eq('returns: every day at the median day (1%), chained', n.pts.map(p => Math.round(p.mtr * 1e4) / 1e4), [0.01, 0.0201, 0.0303]);
+  eq('returns: rule markers and month edges', [n.rules.map(r => r.at), n.months], [['2026-06-02'], ['2026-07-01']]);
 }
 
 function r4(x) { return Math.round(x * 1e4) / 1e4; }
