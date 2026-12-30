@@ -912,7 +912,7 @@ export default async function handler(req, res) {
       if (perfQ === '1') {
         // The Position Book (lib/positionBook.js): the account less the journal's day trades since the record start.
         const [p, j] = await Promise.all([performancePayload(), readTradeJournal({ from: RECORD_START, kind: 'day' }).catch(() => null)]);
-        return res.status(200).json(p?.ok ? { ...p, position: j?.ok ? positionBook(p, j.entries, { today: new Date().toISOString().slice(0, 10) }) : null, ruleSets: j?.ok ? j.ruleSets || [] : [] } : p);
+        return res.status(200).json(p?.ok ? { ...p, position: j?.ok ? positionBook(p, j.entries, { today: new Date().toISOString().slice(0, 10) }) : null } : p);
       }
       if (!flexConfigured()) return res.status(200).json({ ok: false, why: 'IBKR_FLEX_TOKEN / IBKR_FLEX_QUERY_ID not set' });
       const { token } = flexEnv(), queryId = perfQueryId();
