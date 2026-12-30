@@ -1,7 +1,7 @@
 // test/performance.test.mjs — the book's time-weighted return vs SPY (lib/performance.js,
 // lib/performanceStore.js). Synthetic NAVs and made-up figures only.
 import { parseNavRows, parseCashFlows, dailyReturns, chain, benchReturns, xirr, maxDrawdown, performance, perfSummary, quality } from '../lib/performance.js';
-import { mergeStatement, nextBackfill, monthAudit } from '../lib/performanceStore.js';
+import { mergeStatement, nextBackfill, monthAudit, withMtmReread } from '../lib/performanceStore.js';
 import { fromRecord } from '../lib/record.js';
 
 let pass = 0, fail = 0;
@@ -177,6 +177,12 @@ const near = (n, g, w, tol = 1e-9) => eq(`${n} (${g} ≈ ${w})`, g != null && Ma
   const p = performance({ nav: r.nav, flows: r.flows });
   eq('record: returns and the month table start on the record day', [p.daily[0].date, p.months.map(m => m.month)], ['2026-06-01', ['2026-06']]);
   eq('record: no history before the start: it opens on its first day', fromRecord(nav.slice(2), [], '2026-06-01').nav.length, 2);
+}
+
+{
+  const doc = { months: { '2026-10': { unavailable: true, final: true, tries: 3 }, '2026-09': { final: true, rows: [] } } };
+  const a = withMtmReread(doc, { tag: 't1', months: ['2026-10', '2026-09'] });
+  eq('reread: a given-up month is asked again, a read one is kept, once per tag', [Object.keys(a.doc.months), a.changed, withMtmReread(a.doc, { tag: 't1', months: ['2026-10'] }).changed], [['2026-09'], true, false]);
 }
 
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);

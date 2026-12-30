@@ -173,6 +173,8 @@ import { headlinesRoute } from '../lib/weekendHeadlines.js';
 import { journalOrdersFromFlex } from '../lib/dayTradeJournal.js';
 import { buildFromStatement, keepTodayOrders, readTradeJournal, putNote } from '../lib/journalBook.js';
 import { DAY_SLEEVE_KEY, validateSleeves } from '../lib/daySleeve.js';
+import { RECORD_START } from '../lib/record.js';
+import { positionBook } from '../lib/positionBook.js';
 import { readJournal } from '../lib/journalStore.js';
 import { kvSetNxEx } from '../lib/kv.js';
 import HOLIDAYS from '../data/holidays.json' with { type: 'json' };
@@ -907,7 +909,11 @@ export default async function handler(req, res) {
   if (perfQ === '1' || perfQ === 'backfill') {
     res.setHeader('Cache-Control', 'private, no-store');
     try {
-      if (perfQ === '1') return res.status(200).json(await performancePayload());
+      if (perfQ === '1') {
+        // The Position Book (lib/positionBook.js): the account less the journal's day trades since the record start.
+        const [p, j] = await Promise.all([performancePayload(), readTradeJournal({ from: RECORD_START, kind: 'day' }).catch(() => null)]);
+        return res.status(200).json(p?.ok ? { ...p, position: j?.ok ? positionBook(p, j.entries, { today: new Date().toISOString().slice(0, 10) }) : null } : p);
+      }
       if (!flexConfigured()) return res.status(200).json({ ok: false, why: 'IBKR_FLEX_TOKEN / IBKR_FLEX_QUERY_ID not set' });
       const { token } = flexEnv(), queryId = perfQueryId();
       // One IBKR request a run (the function's time limit): the NAV history first, then the sleeves'
@@ -1009,7 +1015,10 @@ export default async function handler(req, res) {
       const list = String(req.query?.kinds || '').split(',').filter(k => KINDS_OK.test(k));
       const kind = list.length ? [...new Set(list)] : KINDS_OK.test(String(req.query?.kind || '')) ? String(req.query.kind) : null;
       const scope = /^(own|copy)$/.test(String(req.query?.scope || '')) ? String(req.query.scope) : 'all';
-      return res.status(200).json(await readTradeJournal({ from: day(req.query?.from), to: day(req.query?.to), kind, scope }));
+      // types, markets, sides: comma lists (the Results page's other multi-selects), unknown values dropped.
+      const listOf = (k, ok) => { const l = [...new Set(String(req.query?.[k] || '').split(',').filter(v => ok.test(v)))]; return l.length ? l : null; };
+      const instrument = listOf('types', /^(option|stock|future)$/), market = listOf('markets', /^(US|HK|UAE|Japan|China|Other)$/), side = listOf('sides', /^(long|short)$/);
+      return res.status(200).json(await readTradeJournal({ from: day(req.query?.from), to: day(req.query?.to), kind, scope, instrument, market, side }));
     } catch { console.error('book2 journal failed'); return res.status(200).json({ ok: false, why: 'the journal could not be read' }); }
   }
   if (String(req.query?.book2 ?? '') === 'note') {

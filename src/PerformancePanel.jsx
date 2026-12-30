@@ -23,20 +23,27 @@ function Stat({ label, value, color, sub }) {
   );
 }
 
-export function PerformancePanel() {
-  const [d, setD] = useState(null);
+// book: "account" (the whole account, IBKR's NAV) or "position" (the Position Book: the account less its
+// day trades, lib/positionBook.js; same panel, its figures in place of the account's).
+export function PerformancePanel({ book = "account" }) {
+  const [raw, setD] = useState(null);
   const [err, setErr] = useState(null);
   useEffect(() => {
     fetch("/api/flex-sync?perf=1", { credentials: "include" }).then(r => r.json())
       .then(j => (j && "ok" in j ? setD(j) : setErr(j?.why || j?.error || "no answer")))
       .catch(e => setErr(String(e.message || e)));
   }, []);
-  const title = "Book vs SPY total return";
+  const pos = book === "position";
+  const P = raw?.position;
+  const d = pos && raw?.ok && P ? { ...raw, month: P.month, months: P.months, ytd: P.ytd, inception: P.inception, risk: P.risk, curve: P.curve } : raw;
+  const title = pos ? "Position Book vs SPY · the account less its day trades" : "Whole account vs SPY total return";
   if (err) return <Card><SLabel>{title}</SLabel><div style={{ color: C.amber, fontWeight: 700, fontSize: 12.5 }}>Could not load: {err}</div></Card>;
   if (!d) return <Card><SLabel>{title}</SLabel><div style={{ color: C.muted, fontSize: 12.5 }}>Loading…</div></Card>;
   const q = d.quality || {};
   const qualityGrid = (
     <Explainer rows={[
+        ...(pos ? [["Position Book", "each NAV day: the account's P&L less that day's closed day trades (the journal), over the account's NAV · a contribution to the account's return: the day-trading cash stays in the base"],
+          ["Day trades out", P ? `${usd(P.dayTotal)} since ${d?.recordStart || "the start"} · Tactical and P&L in the table below are net of them` : "—"]] : []),
         ["Record", `from ${d.recordStart || "the start"}${d.recordBase ? ` (opening NAV ${d.recordBase})` : ""} · before it the account was a dormant holding account: kept, not counted`],
         ["History", q.first ? `${q.first} → ${q.last} · ${q.days} NAV day${q.days === 1 ? "" : "s"}` : "none yet"],
         ["Gaps", q.missingDays ? `${q.missingDays} business day${q.missingDays === 1 ? "" : "s"} with no NAV row (latest ${q.missingSample?.join(", ")})` : "none"],
@@ -49,9 +56,10 @@ export function PerformancePanel() {
       ].map(([k, v]) => [k, v, (k === "Check" && q.suspectDays?.length) || (k === "Flows" && (q.cashSection === false || q.transfersSection === false)) || (k === "Books" && q.mtmSection === false) ? C.amber : null])} />
   );
   if (!d.ok) return <Card><SLabel>{title}</SLabel><div style={{ color: C.mid, fontSize: 12.5, marginBottom: 10 }}>{d.why}</div>{qualityGrid}</Card>;
+  if (pos && !P) return <Card><SLabel>{title}</SLabel><div style={{ color: C.amber, fontWeight: 700, fontSize: 12.5 }}>The Position Book needs the journal&apos;s day trades, and they did not load. Reload in a minute, or see Whole account.</div></Card>;
   const m = d.month, y = d.ytd, inc = d.inception, rk = d.risk;
   // Jump days in months IBKR's own figure does not cover yet: the year and since-start cannot be trusted.
-  const unchecked = (q.suspectDays || []).filter(x => !(d.months || []).some(r => r.month === x.slice(0, 7) && r.bookSource === "IBKR"));
+  const unchecked = (q.suspectDays || []).filter(x => !(raw.months || []).some(r => r.month === x.slice(0, 7) && r.bookSource === "IBKR"));
   const chart = (d.curve || []).map(p => ({ date: p.date, Book: p.book == null ? null : +(p.book * 100).toFixed(2), SPY: p.spy == null ? null : +(p.spy * 100).toFixed(2), DD: p.dd == null ? null : +(p.dd * 100).toFixed(2) }));
   const th = { textAlign: "right", ...LBL, padding: "3px 10px 3px 0" };
   // Sleeve columns once any month has IBKR's per-instrument P&L; dollars, so they add up to the month.
@@ -68,7 +76,7 @@ export function PerformancePanel() {
         <div style={{ display: "flex", gap: 24, flexWrap: "wrap", marginBottom: 12 }}>
           <Stat label={`Month · ${m?.month || "—"}`} value={pct(m?.book)} color={tone(m?.excess)} sub={`SPY ${pct(m?.spy)} · ${pct(m?.excess)} vs SPY`} />
           <Stat label="Year to date" value={pct(y?.book)} color={tone(y?.spy == null ? null : y.book - y.spy)} sub={`SPY ${pct(y?.spy)}`} />
-          <Stat label={`Since ${inc?.from}`} value={pct(inc?.book)} color={tone(inc?.spy == null ? null : inc.book - inc.spy)} sub={`SPY ${pct(inc?.spy)} · IRR ${pct(inc?.irr)}/yr`} />
+          <Stat label={`Since ${inc?.from}`} value={pct(inc?.book)} color={tone(inc?.spy == null ? null : inc.book - inc.spy)} sub={`SPY ${pct(inc?.spy)}${inc?.irr != null ? ` · IRR ${pct(inc.irr)}/yr` : ""}`} />
           <Stat label="Max drawdown" value={pct(rk?.maxDrawdown)} color={C.red} sub={`SPY ${pct(rk?.spyMaxDrawdown)}`} />
           <Stat label="Vol · Sharpe" value={`${pct(rk?.vol, 0).replace("+", "")} · ${rk?.sharpe ?? "—"}`} sub={`SPY ${pct(rk?.spyVol, 0).replace("+", "")} · ${rk?.spySharpe ?? "—"}${d.rfSource ? ` · rf ${d.rfSource}` : ""}`} />
         </div>
@@ -76,7 +84,7 @@ export function PerformancePanel() {
       </Card>
       {chart.length > 1 && (
         <Card>
-          <SLabel>Cumulative return, % · book vs SPY total return</SLabel>
+          <SLabel>Cumulative return, % · {pos ? "Position Book" : "whole account"} vs SPY total return</SLabel>
           <div style={{ height: 220 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chart} margin={{ left: 0, right: 12, top: 6, bottom: 0 }}>

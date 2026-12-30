@@ -19,6 +19,9 @@ const IN = { fontSize: 13, padding: "5px 8px", borderRadius: 7, border: "1.5px s
 const usd = (x) => (x == null ? "—" : `${x < 0 ? "−" : "+"}$${Math.abs(Math.round(x)).toLocaleString("en-US")}`);
 const native = (x, ccy) => { if (x == null) return "—"; const sg = CURRENCIES[ccy]?.sign || ccy; const v = Math.abs(Math.round(x)).toLocaleString("en-US"); return `${x < 0 ? "−" : "+"}${/^[A-Z]{2,}$/.test(sg) ? `${sg} ${v}` : `${sg}${v}`}`; };
 const tone = (x) => (x == null ? C.muted : x >= 0 ? C.green : C.red);
+const TYPE_LABEL = { option: "Options", stock: "Stocks", future: "Futures" };
+const MARKET_LABEL = { US: "US", HK: "HK", UAE: "UAE", Japan: "Japan", China: "China", Other: "Other" };
+const SIDE_LABEL = { long: "Long", short: "Short" };
 const KIND_LABEL = { day: "Day", swing: "Swing", hold: "Hold", hedge: "Hedge", family: "Family" };
 const PERIODS = [["30", "30 days"], ["90", "90 days"], ["ytd", "Year to date"], ["365", "12 months"], ["record", `Since ${RECORD_LABEL}`]];
 const nyToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
@@ -41,11 +44,12 @@ function rangeOf({ period, month, custom }, today) {
   return [fromOf(period, today), today];
 }
 
-async function fetchJournal({ range, kind, scope }) {
+async function fetchJournal({ range, kind, scope, types = null, markets = null, sides = null }) {
   const [from, to] = range;
   // kind: one kind, or a list (the multi-select): sent as kinds=a,b; none or all five means every kind.
   const list = Array.isArray(kind) ? kind : kind ? [kind] : [];
-  const q = new URLSearchParams({ book2: "journal", from, to, ...(list.length && list.length < Object.keys(KIND_LABEL).length ? { kinds: list.join(",") } : {}), ...(scope !== "all" ? { scope } : {}) });
+  const q = new URLSearchParams({ book2: "journal", from, to, ...(list.length && list.length < Object.keys(KIND_LABEL).length ? { kinds: list.join(",") } : {}), ...(scope !== "all" ? { scope } : {}),
+    ...(types?.length ? { types: types.join(",") } : {}), ...(markets?.length ? { markets: markets.join(",") } : {}), ...(sides?.length ? { sides: sides.join(",") } : {}) });
   try {
     const r = await fetch(`/api/flex-sync?${q}`, { credentials: "include" });
     const j = await r.json().catch(() => null);
@@ -127,15 +131,34 @@ function WeekRows({ w, open, onFlip, sel, onPick, td, tdn }) {
   );
 }
 
-function JournalPanel({ lockKind = null }) {
+// A multi-select row: every option on until one is tapped off; "All" resets. sel is a Set (empty = all).
+function Multi({ label, options, sel, onChange, hide = [] }) {
+  const keys = Object.keys(options).filter(k => !hide.includes(k));
+  const on = (k) => !sel.size || sel.has(k);
+  const flip = (k) => { const x = new Set(sel.size ? sel : keys); if (x.has(k)) x.delete(k); else x.add(k); onChange(x.size === keys.length || !x.size ? new Set() : x); };
+  const pill = (active, off) => ({ fontSize: 12, fontWeight: 700, padding: "5px 10px", borderRadius: 999, cursor: "pointer", border: "1.5px solid " + C.bdr, background: active ? C.text : "transparent", color: active ? C.surf : C.text, ...(off ? { opacity: 0.5, textDecoration: "line-through" } : {}) });
+  return (
+    <span style={{ display: "inline-flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
+      <span style={{ ...LBL, marginRight: 2 }}>{label}</span>
+      <button style={pill(!sel.size, false)} onClick={() => onChange(new Set())}>All</button>
+      {keys.map(k => <button key={k} aria-pressed={on(k)} style={pill(!!sel.size && sel.has(k), !!sel.size && !sel.has(k))} onClick={() => flip(k)}>{options[k]}</button>)}
+    </span>
+  );
+}
+
+function JournalPanel({ lockKind = null, noKinds = [] }) {
   const [period, setPeriod] = useState("30");
   const [month, setMonth] = useState(null);
   const [custom, setCustom] = useState({ from: RECORD_START, to: nyToday() });
   // KINDS, MULTI-SELECT (30 Dec 2026): each kind toggles, so "everything but day trades" is one tap off.
-  const [kindSet, setKindSet] = useState(() => new Set());
+  const [kindSet, setKindSet] = useState(() => (noKinds.length ? new Set(Object.keys(KIND_LABEL).filter(k => !noKinds.includes(k))) : new Set()));
+  const [types, setTypes] = useState(() => new Set());
+  const [markets, setMarkets] = useState(() => new Set());
+  const [sides, setSides] = useState(() => new Set());
+  const keyOf = (x) => [...x].sort().join(",");
+  const multi = (fn) => (x) => { setLoading(true); setOpen(null); fn(x); };
   const kindKey = [...kindSet].sort().join(",");
-  const toggleKind = (k) => { setLoading(true); setOpen(null); setKindSet(prev => { const x = new Set(prev.size ? prev : Object.keys(KIND_LABEL)); if (x.has(k)) x.delete(k); else x.add(k); return x.size === Object.keys(KIND_LABEL).length ? new Set() : x; }); };
-  const kindOn = (k) => !kindSet.size || kindSet.has(k);
+  const tKey = keyOf(types), mKey = keyOf(markets), sKey = keyOf(sides);
   const [scope, setScope] = useState("all");
   const [res, setRes] = useState({ d: null, err: null });
   const [loading, setLoading] = useState(true);
@@ -145,9 +168,10 @@ function JournalPanel({ lockKind = null }) {
   const [open, setOpen] = useState(null);   // week keys unfolded; null = the default (the newest week, or all when short)
   useEffect(() => {
     let off = false;
-    fetchJournal({ range: rangeOf({ period, month, custom }, nyToday()), kind: lockKind || (kindKey ? kindKey.split(",") : null), scope }).then(r => { if (!off) { setRes(r); setLoading(false); } });
+    fetchJournal({ range: rangeOf({ period, month, custom }, nyToday()), kind: lockKind || (kindKey ? kindKey.split(",") : null), scope,
+      types: tKey ? tKey.split(",") : null, markets: mKey ? mKey.split(",") : null, sides: sKey ? sKey.split(",") : null }).then(r => { if (!off) { setRes(r); setLoading(false); } });
     return () => { off = true; };
-  }, [period, month, custom, lockKind, kindKey, scope, n]);
+  }, [period, month, custom, lockKind, kindKey, tKey, mKey, sKey, scope, n]);
   const today = nyToday();
   const choose = (fn) => (v) => { setLoading(true); setOpen(null); fn(v); };
 
@@ -184,17 +208,19 @@ function JournalPanel({ lockKind = null }) {
             <input id="j-to" type="date" value={custom.to} min={RECORD_START} max={today} onChange={e => { setLoading(true); setCustom(c => ({ ...c, to: e.target.value })); }} style={{ ...IN, width: "auto", marginTop: 0 }} />
           </span>
         )}
-        {!lockKind && <>
-          <span style={{ width: 10 }} />
-          <button style={pill(!kindSet.size)} onClick={() => { setLoading(true); setOpen(null); setKindSet(new Set()); }}>All kinds</button>
-          {Object.entries(KIND_LABEL).map(([k, l]) => <button key={k} id={`j-kind-${k}`} aria-pressed={kindOn(k)} title={kindOn(k) ? `Leave ${l.toLowerCase()} trades out` : `Add ${l.toLowerCase()} trades back`} style={{ ...pill(!!kindSet.size && kindSet.has(k)), ...(kindSet.size && !kindSet.has(k) ? { opacity: 0.5, textDecoration: "line-through" } : {}) }} onClick={() => toggleKind(k)}>{l}</button>)}
-          {kindSet.size > 0 && <span style={{ fontSize: 12, color: C.muted }}>{kindSet.size === 1 ? `${KIND_LABEL[[...kindSet][0]]} only` : `all but ${Object.keys(KIND_LABEL).filter(k => !kindSet.has(k)).map(k => KIND_LABEL[k].toLowerCase()).join(", ")}`}</span>}
-        </>}
+
         <select value={scope} onChange={e => choose(setScope)(e.target.value)} style={{ ...IN, width: "auto", marginTop: 0, marginLeft: "auto" }}>
           <option value="all">Own and copy</option><option value="own">Own only</option><option value="copy">Copy only</option>
         </select>
       </div>
 
+      <div style={{ display: "flex", gap: "6px 16px", flexWrap: "wrap", alignItems: "center" }}>
+        {!lockKind && <Multi label="Kind" options={KIND_LABEL} hide={noKinds} sel={noKinds.length && keyOf(kindSet) === keyOf(Object.keys(KIND_LABEL).filter(k => !noKinds.includes(k))) ? new Set() : kindSet}
+          onChange={multi(x => setKindSet(x.size ? x : new Set(noKinds.length ? Object.keys(KIND_LABEL).filter(k => !noKinds.includes(k)) : [])))} />}
+        <Multi label="Type" options={TYPE_LABEL} sel={types} onChange={multi(setTypes)} />
+        <Multi label="Market" options={MARKET_LABEL} sel={markets} onChange={multi(setMarkets)} />
+        <Multi label="Side" options={SIDE_LABEL} sel={sides} onChange={multi(setSides)} />
+      </div>
       {res.err && <Card><div style={{ fontSize: 13, color: C.amber }}>{res.err}</div></Card>}
       {!d && !res.err && <Card><div style={{ fontSize: 13, color: C.muted }}>Loading the journal…</div></Card>}
       {d && s && (
@@ -540,9 +566,12 @@ function DayTradePanel() {
   );
 }
 
-const VIEWS = [["account", "Whole account"], ["day", "Day trading"]];
+// THREE BOOKS (30 Dec 2026, Stu): the Position Book (the account less its day trades), the Day Book
+// (day trading on its own sleeve) and the whole account as the reference.
+const VIEWS = [["position", "Position Book"], ["day", "Day Book"], ["account", "Whole account"]];
+const JOURNAL_TITLE = { position: "Every closed position trade · swings, holds, hedges, family", day: "Every closed day trade · dvcap's journal", account: "Every closed trade · dvcap's journal, the record" };
 export function ResultsView() {
-  const [view, setView] = useState(() => { try { return localStorage.getItem("dvcap:results:view") === "day" ? "day" : "account"; } catch { return "account"; } });
+  const [view, setView] = useState(() => { try { const v = localStorage.getItem("dvcap:results:view"); return VIEWS.some(([k]) => k === v) ? v : "position"; } catch { return "position"; } });
   const pick = (k) => { setView(k); try { localStorage.setItem("dvcap:results:view", k); } catch { /* private window */ } };
   const pill = (on) => ({ fontSize: 13, fontWeight: 800, padding: "7px 14px", borderRadius: 999, cursor: "pointer", border: "1.5px solid " + C.bdr, background: on ? C.text : "transparent", color: on ? C.surf : C.text });
   return (
@@ -550,10 +579,10 @@ export function ResultsView() {
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {VIEWS.map(([k, l]) => <button key={k} id={`results-${k}`} style={pill(view === k)} onClick={() => pick(k)}>{l}</button>)}
       </div>
-      {view === "day" ? <DayTradePanel /> : <PerformancePanel />}
+      {view === "day" ? <DayTradePanel /> : <PerformancePanel key={view} book={view} />}
       <div>
-        <SLabel style={{ marginBottom: 6 }}>{view === "day" ? "Every closed day trade · dvcap's journal" : "Every closed trade · dvcap's journal, the record"}</SLabel>
-        <JournalPanel key={view} lockKind={view === "day" ? "day" : null} />
+        <SLabel style={{ marginBottom: 6 }}>{JOURNAL_TITLE[view]}</SLabel>
+        <JournalPanel key={view} lockKind={view === "day" ? "day" : null} noKinds={view === "position" ? ["day"] : []} />
       </div>
     </div>
   );
