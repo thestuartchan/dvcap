@@ -171,7 +171,7 @@ import { etfFlowsRoute } from '../lib/etfFlows.js';
 import { uwHistoryRoute } from '../lib/uwHistory.js';
 import { headlinesRoute } from '../lib/weekendHeadlines.js';
 import { journalOrdersFromFlex } from '../lib/dayTradeJournal.js';
-import { buildFromStatement, keepTodayOrders, readTradeJournal, putNote } from '../lib/journalBook.js';
+import { buildFromStatement, keepTodayOrders, readTradeJournal, putNote, putRuleSet } from '../lib/journalBook.js';
 import { DAY_SLEEVE_KEY, validateSleeves } from '../lib/daySleeve.js';
 import { RECORD_START } from '../lib/record.js';
 import { positionBook } from '../lib/positionBook.js';
@@ -1028,6 +1028,17 @@ export default async function handler(req, res) {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
       return res.status(200).json(await putNote(body));
     } catch { console.error('book2 note failed'); return res.status(200).json({ ok: false, why: 'the note could not be saved' }); }
+  }
+  // ?book2=ruleset (POST {id?, date, name, note} | {id, delete: true}) — add, edit or delete a rule set
+  // on the Results page (lib/journalBook.js putRuleSet, as the Book connector's put_rule_set). dvcap is
+  // where rule sets are kept and edited. Private, never cached.
+  if (String(req.query?.book2 ?? '') === 'ruleset') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (req.method !== 'POST') return res.status(405).json({ ok: false, why: 'POST a rule set' });
+    try {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+      return res.status(200).json(await putRuleSet(body));
+    } catch { console.error('book2 ruleset failed'); return res.status(200).json({ ok: false, why: 'the rule set could not be saved' }); }
   }
   // ?book2=sleeve — the day-trading sleeve (lib/daySleeve.js): GET the dated rows, POST {sleeves} to
   // replace them. Stu's notional capital; private, never cached.
