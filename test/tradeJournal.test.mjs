@@ -313,6 +313,12 @@ const plan = { id: 'pl1', state: 'closed', qty: 10, filled: 10, stagedAt: '2026-
 {
   const es = [{ kind: 'day', closeDate: '2026-12-01' }, { kind: 'swing', closeDate: '2026-12-01' }, { kind: 'hedge', closeDate: '2026-12-01' }];
   eq('filter: a list of kinds (everything but day trades)', filterEntries(es, { kind: ['swing', 'hedge'] }).map(e => e.kind), ['swing', 'hedge']);
+  const ex = [{ kind: 'day', closeDate: '2026-12-01', instrument: 'option', ccy: 'USD', side: 'long' }, { kind: 'hold', closeDate: '2026-12-01', instrument: 'stock', ccy: 'HKD', side: 'long' },
+    { kind: 'swing', closeDate: '2026-12-01', instrument: 'future', ccy: 'JPY', side: 'short' }, { kind: 'hold', closeDate: '2026-12-01', instrument: 'option spread', ccy: 'AED', side: 'short' }];
+  eq('filter: types, a spread is an option', filterEntries(ex, { instrument: ['option'] }).map(e => e.ccy), ['USD', 'AED']);
+  eq('filter: markets by currency', filterEntries(ex, { market: ['HK', 'Japan'] }).map(e => e.kind), ['hold', 'swing']);
+  eq('filter: sides', filterEntries(ex, { side: 'short' }).length, 2);
+  eq('filter: combined', filterEntries(ex, { instrument: ['option', 'stock'], side: ['long'] }).length, 2);
   eq('filter: one kind, and an empty list means all', [filterEntries(es, { kind: 'day' }).length, filterEntries(es, { kind: [] }).length], [1, 3]);
 }
 
