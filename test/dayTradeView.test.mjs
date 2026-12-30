@@ -64,6 +64,8 @@ eq('no day trades: empty, not broken', [dayTradeView([], { today: '2026-07-03' }
   const n = navTrends(curve, { ruleSets: [{ date: '2026-06-02', name: 'Rule A' }] });
   eq('returns: each day read back from the curve', n.pts.map(p => Math.round(p.day * 1e4) / 1e4), [0.01, 0.02, -0.01]);
   eq('returns: every day at the median day (1%), chained', n.pts.map(p => Math.round(p.mtr * 1e4) / 1e4), [0.01, 0.0201, 0.0303]);
+  const nu = navTrends([{ date: '2026-06-01', book: 10 }, { date: '2026-06-02', book: 30 }, { date: '2026-06-03', book: 20 }], { additive: true });
+  eq('dollars: days are differences, the median day adds up', [nu.pts.map(p => p.day), nu.pts.map(p => p.mtr)], [[10, 20, -10], [10, 20, 30]]);
   eq('returns: rule markers and month edges', [n.rules.map(r => r.at), n.months], [['2026-06-02'], ['2026-07-01']]);
 }
 

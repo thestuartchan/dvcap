@@ -42,34 +42,48 @@ const navHidden = () => { try { const a = JSON.parse(localStorage.getItem("dvcap
 const dShort = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const pTick = (x) => `${x >= 0 ? "" : "−"}${Math.abs(Math.round(x * 100))}%`;
 
-function NavTip({ active, payload, hidden, label: who }) {
+const kUsd = (x) => (x === 0 ? "$0" : `${x < 0 ? "−" : ""}$${Math.abs(Math.round(x / 1000))}k`);
+const sUsd = (x) => (x == null ? "—" : `${x < 0 ? "−" : "+"}$${Math.abs(Math.round(x)).toLocaleString("en-US")}`);
+function NavTip({ active, payload, hidden, who, fmt = pct }) {
   if (!active || !payload?.length) return null;
   const p = payload[0].payload;
-  const row = (k, l, v) => (hidden.has(k) || v == null ? null : <div key={k} style={{ display: "flex", justifyContent: "space-between", gap: 14 }}><span style={{ color: C.mid }}>{l}</span><b style={{ color: tone(v) }}>{pct(v)}</b></div>);
+  const row = (k, l, v) => (hidden.has(k) || v == null ? null : <div key={k} style={{ display: "flex", justifyContent: "space-between", gap: 14 }}><span style={{ color: C.mid }}>{l}</span><b style={{ color: tone(v) }}>{fmt(v)}</b></div>);
   return (
     <div style={{ background: C.surf, border: "1px solid " + C.bdr, borderRadius: 10, padding: "8px 10px", fontSize: 12, minWidth: 180 }}>
       <div style={{ fontWeight: 800, marginBottom: 4 }}>{dShort(p.date)} {p.date.slice(0, 4)}</div>
       {row("book", who, p.book)}{row("med", "Smoothed", p.med)}{row("mtr", "At median day", p.mtr)}{row("spy", "SPY", p.spy)}
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 14 }}><span style={{ color: C.mid }}>That day</span><b style={{ color: tone(p.day) }}>{pct(p.day, 2)}</b></div>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 14 }}><span style={{ color: C.mid }}>That day</span><b style={{ color: tone(p.day) }}>{fmt === pct ? pct(p.day, 2) : fmt(p.day)}</b></div>
     </div>
   );
 }
 
-function NavTrendCard({ curve, who }) {
+// unit: "pct" (time-weighted, chained) or "usd" (cumulative P&L, from lib/positionBook.js usd): a %
+// weighs a loss on a small account as much as a gain on a big one; the dollars show what was made.
+function NavTrendCard({ curve, usd, usdKey, who }) {
   const [hidden, setHidden] = useState(navHidden);
-  const q = useMemo(() => navTrends(curve), [curve]);
+  const [unit, setUnit] = useState(() => { try { return localStorage.getItem("dvcap:nav:unit") === "usd" ? "usd" : "pct"; } catch { return "pct"; } });
+  const u = unit === "usd" && usd?.length ? "usd" : "pct";
+  const pickUnit = (k) => { setUnit(k); try { localStorage.setItem("dvcap:nav:unit", k); } catch { /* private window */ } };
+  const q = useMemo(() => (u === "usd"
+    ? navTrends(usd.map(x => ({ date: x.date, book: x[usdKey], day: x[usdKey === "pos" ? "dayPos" : "dayAcct"] })), { additive: true })
+    : navTrends(curve)), [u, curve, usd, usdKey]);
+  const fmt = u === "usd" ? sUsd : pct, tick = u === "usd" ? kUsd : pTick;
+  const upill = (on) => ({ fontSize: 11.5, fontWeight: 700, padding: "3px 9px", borderRadius: 999, cursor: "pointer", border: "1.5px solid " + C.bdr, background: on ? C.text : "transparent", color: on ? C.surf : C.text });
   const toggle = (k) => setHidden(h => { const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); try { localStorage.setItem("dvcap:nav:hide", JSON.stringify([...n])); } catch { /* private window */ } return n; });
-  const lines = NAV_LINES.filter(([k]) => !(k === "med" && !q.medWindow) && !(k === "mtr" && q.medDay == null)).map(([k, l, ...rest]) => [k, l || who, ...rest]);
+  const lines = NAV_LINES.filter(([k]) => !(k === "med" && !q.medWindow) && !(k === "mtr" && q.medDay == null) && !(k === "spy" && u === "usd")).map(([k, l, ...rest]) => [k, l || who, ...rest]);
   const lg = (on) => ({ border: 0, background: "transparent", padding: "2px 6px", borderRadius: 6, cursor: "pointer", color: C.mid, fontSize: 12, display: "inline-flex", alignItems: "center", gap: 6, opacity: on ? 1 : 0.4, textDecoration: on ? "none" : "line-through" });
   if (q.pts.length < 2) return null;
   return (
     <Card>
-      <SLabel>Cumulative return, % · {who} vs SPY total return</SLabel>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+        <SLabel>{u === "usd" ? `Cumulative P&L, USD · ${who}` : `Cumulative return, % · ${who} vs SPY total return`}</SLabel>
+        {usd?.length > 0 && <span style={{ display: "flex", gap: 4 }}><button id="nav-unit-pct" style={upill(u === "pct")} onClick={() => pickUnit("pct")}>%</button><button id="nav-unit-usd" style={upill(u === "usd")} onClick={() => pickUnit("usd")}>USD</button></span>}
+      </div>
       <div role="group" aria-label="Lines shown" style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center", margin: "2px 0 6px" }}>
         {lines.map(([k, l, col, dash]) => (
           <button key={k} type="button" aria-pressed={!hidden.has(k)} title={NAV_HELP[k] || "Show or hide"} onClick={() => toggle(k)} style={lg(!hidden.has(k))}>
             <svg width="16" height="4" aria-hidden="true"><line x1="0" x2="16" y1="2" y2="2" stroke={col} strokeWidth="3" strokeDasharray={dash ? (k === "mtr" ? "1 4" : "5 3") : undefined} strokeLinecap="round" /></svg>
-            {k === "med" ? `${l} (${q.medWindow}-day)` : k === "mtr" ? `${l} (${pct(q.medDay, 2)})` : l}
+            {k === "med" ? `${l} (${q.medWindow}-day)` : k === "mtr" ? `${l} (${u === "usd" ? sUsd(q.medDay) : pct(q.medDay, 2)})` : l}
           </button>
         ))}
       </div>
@@ -79,9 +93,9 @@ function NavTrendCard({ curve, who }) {
             <CartesianGrid strokeDasharray="3 3" stroke={C.bdr} vertical={false} />
             {q.months.map(d => <ReferenceLine key={`m${d}`} x={d} stroke={C.muted} strokeOpacity={0.25} />)}
             <XAxis dataKey="date" tick={{ fontSize: 10, fill: C.lbl }} minTickGap={40} tickFormatter={dShort} />
-            <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={48} tickFormatter={pTick} />
+            <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={52} tickFormatter={tick} />
             <ReferenceLine y={0} stroke={C.bdrMd} />
-            <Tooltip content={<NavTip hidden={hidden} label={who} />} />
+            <Tooltip content={<NavTip hidden={hidden} who={who} fmt={fmt} />} />
             {lines.filter(([k]) => !hidden.has(k)).map(([k, , col, dash, w]) => <Line key={k} type="monotone" dataKey={k} stroke={col} strokeWidth={w} strokeDasharray={dash} strokeLinecap="round" dot={false} isAnimationActive={false} connectNulls />)}
           </ComposedChart>
         </ResponsiveContainer>
@@ -90,14 +104,14 @@ function NavTrendCard({ curve, who }) {
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={q.pts} syncId={`nav-${who}`} margin={{ left: 0, right: 12, top: 0, bottom: 0 }}>
             <XAxis dataKey="date" hide />
-            <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={48} tickFormatter={(x) => `${(x * 100).toFixed(0)}%`} tickCount={3} />
+            <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={52} tickFormatter={u === "usd" ? kUsd : (x) => `${(x * 100).toFixed(0)}%`} tickCount={3} />
             <ReferenceLine y={0} stroke={C.bdrMd} />
-            <Tooltip content={<NavTip hidden={hidden} label={who} />} />
+            <Tooltip content={<NavTip hidden={hidden} who={who} fmt={fmt} />} />
             <Bar dataKey="day" isAnimationActive={false} radius={[2, 2, 2, 2]}>{q.pts.map(p => <Cell key={p.date} fill={(p.day ?? 0) >= 0 ? C.green : C.red} />)}</Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4 }}>Bars: each day&apos;s return. Drawdown is in the tiles above.</div>
+      <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4 }}>{u === "usd" ? "Bars: each day\u2019s P&L, money in and out taken out. USD shows what was made; % weighs every day the same, whatever the account\u2019s size." : "Bars: each day\u2019s return. Drawdown is in the tiles above."}</div>
     </Card>
   );
 }
@@ -160,7 +174,7 @@ export function PerformancePanel({ book = "account" }) {
         </div>
         {qualityGrid}
       </Card>
-      <NavTrendCard curve={d.curve || []} who={pos ? "Position Book" : "Whole account"} />
+      <NavTrendCard curve={d.curve || []} usd={P?.usd || []} usdKey={pos ? "pos" : "acct"} who={pos ? "Position Book" : "Whole account"} />
       <Card>
         <SLabel>By month · benchmark: SPY total return{sl.length ? " · P&L by book in USD, IBKR's base currency ( · = month still open)" : ""}</SLabel>
         <div style={{ overflowX: "auto" }}>
