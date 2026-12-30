@@ -233,7 +233,7 @@ function JournalPanel({ lockKind = null, noKinds = [] }) {
           <Tile label="Own · copy" value={`${usd(s.own?.net)} · ${usd(s.copy?.net)}`} sub={`${s.own?.n ?? 0} own · ${s.copy?.n ?? 0} copy`} />
         </Card>
       )}
-      {d && s && !lockKind && (s.byRuleSet || []).length > 0 && <RuleSetTable rows={s.byRuleSet} />}
+      {d && s && !lockKind && <RuleSetTable rows={s.byRuleSet} ruleSets={d.ruleSets} onChanged={() => setN(x => x + 1)} />}
       {d && s && Object.keys(s.byKind || {}).length > 1 && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 12.5 }}>
           {Object.entries(s.byKind).map(([k, v]) => (
@@ -371,15 +371,69 @@ function SleeveEditor({ sleeves, onSaved }) {
 // BY RULE SET (30 Dec 2026, as the Trade Journal page shows it): each period runs from the day a rule
 // set was adopted to the day before the next; per trade is compared with the period before. From the
 // journal's own summary (lib/tradeJournal.js byRuleSet), so it follows the view's filters.
-function RuleSetTable({ rows }) {
-  if (!rows?.length) return null;
+// RULE SETS ARE EDITED HERE (30 Dec 2026): dvcap keeps them (?book2=ruleset, the same store the Book
+// connector's put_rule_set writes). Each marks the curve from its date and starts a period below.
+async function postRuleSet(body) {
+  const r = await fetch("/api/flex-sync?book2=ruleset", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => null);
+  if (!j?.ok) throw new Error(j?.why || "the rule set was not saved");
+  return j;
+}
+function RuleSetEditor({ ruleSets = [], onChanged }) {
+  const blank = { id: null, date: nyToday(), name: "", note: "" };
+  const [f, setF] = useState(blank);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+  const list = [...ruleSets].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const run = async (body, done) => {
+    setBusy(true); setMsg(null);
+    try { await postRuleSet(body); setMsg({ ok: true, text: done }); setF(blank); setConfirm(null); onChanged(); }
+    catch (err) { setMsg({ ok: false, text: String(err.message || err) }); }
+    setBusy(false);
+  };
+  return (
+    <div style={{ display: "grid", gap: 10, marginTop: 12, paddingTop: 12, borderTop: "1px solid " + C.bdr }}>
+      <div style={{ display: "grid", gap: 6 }}>
+        {list.map(r => (
+          <div key={r.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 10px", border: "1px solid " + C.bdr, borderRadius: 9, background: f.id === r.id ? alpha(C.blue, 0x10) : C.surf }}>
+            <span style={{ fontSize: 12.5, fontWeight: 700, color: C.amber, minWidth: 82 }}>{r.date}</span>
+            <span style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: 13 }}>{r.name}</b>{r.note && <div style={{ fontSize: 12.5, color: C.mid, whiteSpace: "pre-wrap" }}>{r.note}</div>}</span>
+            <span style={{ display: "flex", gap: 4, flex: "none" }}>
+              <button style={{ ...BTN, padding: "3px 8px" }} onClick={() => { setF({ id: r.id, date: r.date, name: r.name, note: r.note || "" }); setConfirm(null); setMsg(null); }}>Edit</button>
+              {confirm === r.id
+                ? <button style={{ ...BTN, padding: "3px 8px", color: C.red, borderColor: C.red }} disabled={busy} onClick={() => run({ id: r.id, delete: true }, "Deleted")}>Delete it</button>
+                : <button style={{ ...BTN, padding: "3px 8px", color: C.red }} onClick={() => setConfirm(r.id)}>Delete</button>}
+            </span>
+          </div>
+        ))}
+        {!list.length && <div style={{ fontSize: 12.5, color: C.muted }}>No rule sets yet. Add one on the day you adopt it.</div>}
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+        <label style={{ ...LBL, flex: "0 1 150px" }}>Adopted<input id="rs-date" type="date" value={f.date} onChange={e => setF(x => ({ ...x, date: e.target.value }))} style={IN} /></label>
+        <label style={{ ...LBL, flex: "1 1 200px" }}>Name<input id="rs-name" value={f.name} maxLength={80} onChange={e => setF(x => ({ ...x, name: e.target.value }))} placeholder="e.g. no averaging down" style={IN} /></label>
+        <label style={{ ...LBL, flex: "1 1 100%" }}>What changed<textarea id="rs-note" value={f.note} maxLength={600} rows={2} onChange={e => setF(x => ({ ...x, note: e.target.value }))} style={{ ...IN, resize: "vertical" }} /></label>
+        <button id="rs-save" style={{ ...BTN, background: C.text, color: C.surf }} disabled={busy || !f.date || !f.name.trim()}
+          onClick={() => run({ ...(f.id ? { id: f.id } : {}), date: f.date, name: f.name.trim(), note: f.note.trim() }, f.id ? "Saved" : "Added")}>{busy ? "Saving…" : f.id ? "Save changes" : "Add rule set"}</button>
+        {f.id && <button style={BTN} onClick={() => { setF(blank); setMsg(null); }}>Cancel</button>}
+        {msg && <span style={{ fontSize: 12, fontWeight: 700, color: msg.ok ? C.green : C.red }}>{msg.text}</span>}
+      </div>
+    </div>
+  );
+}
+
+function RuleSetTable({ rows, ruleSets = [], onChanged = () => {} }) {
+  const [manage, setManage] = useState(false);
   const th = { ...LBL, textAlign: "right", padding: "4px 10px 4px 0", whiteSpace: "nowrap" };
   const td = { textAlign: "right", fontSize: 12.5, padding: "7px 10px 7px 0", fontVariantNumeric: "tabular-nums", borderTop: "1px solid " + C.bdr, whiteSpace: "nowrap" };
   const day = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   return (
     <Card>
-      <SLabel>By rule set · each period runs from the day a set was adopted</SLabel>
-      <div style={{ overflowX: "auto" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+        <SLabel>By rule set · each period runs from the day a set was adopted</SLabel>
+        <button id="rs-manage" style={BTN} onClick={() => setManage(x => !x)}>{manage ? "Done" : "Edit rule sets"}</button>
+      </div>
+      {rows?.length > 0 && <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
           <thead><tr><th style={{ ...th, textAlign: "left" }}>Period</th><th style={th}>Trades</th><th style={th}>Won</th><th style={th}>Per trade</th><th style={th}>Per day</th><th style={th}>Net</th></tr></thead>
           <tbody>{[...rows].reverse().map(r => (
@@ -399,8 +453,9 @@ function RuleSetTable({ rows }) {
             </tr>
           ))}</tbody>
         </table>
-      </div>
-      <div style={{ fontSize: 11.5, color: C.muted, marginTop: 6 }}>▲▼ per trade against the period before · rule sets are added and edited on the Trade Journal page</div>
+      </div>}
+      {rows?.length > 0 && <div style={{ fontSize: 11.5, color: C.muted, marginTop: 6 }}>▲▼ per trade against the period before</div>}
+      {manage && <RuleSetEditor ruleSets={ruleSets} onChanged={onChanged} />}
     </Card>
   );
 }
@@ -494,14 +549,15 @@ function EquityCard({ entries, ruleSets, sleeves, has, unit, setUnit }) {
 
 function DayTradePanel() {
   const [res, setRes] = useState({ d: null, err: null });
+  const [reload, setReload] = useState(0);   // bumps after a rule set is saved
   const [sleeves, setSleeves] = useState(null);
   const [unit, setUnit] = useState("usd");
   useEffect(() => {
     let off = false;
     fetchJournal({ range: [RECORD_START, nyToday()], kind: "day", scope: "all" }).then(r => { if (!off) setRes(r); });
-    fetchSleeve().then(x => { if (!off) setSleeves(x || []); });
+    if (!reload) fetchSleeve().then(x => { if (!off) setSleeves(x || []); });
     return () => { off = true; };
-  }, []);
+  }, [reload]);
   const v = useMemo(() => (res.d && sleeves ? dayTradeView(res.d.entries || [], { from: RECORD_START, today: nyToday(), sleeves }) : null), [res.d, sleeves]);
   const title = `Day trading · since ${RECORD_LABEL}`;
   if (res.err) return <Card><SLabel>{title}</SLabel><div style={{ fontSize: 13, color: C.amber }}>{res.err}</div></Card>;
@@ -535,7 +591,7 @@ function DayTradePanel() {
       </Card>
       <SleeveEditor key={(sleeves || []).map(x => x.from + x.capital + x.riskPct).join("|")} sleeves={sleeves || []} onSaved={setSleeves} />
       {v.curve.length > 1 && <EquityCard entries={res.d.entries || []} ruleSets={res.d.ruleSets || []} sleeves={sleeves || []} has={has} unit={unit} setUnit={setUnit} />}
-      <RuleSetTable rows={res.d.summary?.byRuleSet} />
+      <RuleSetTable rows={res.d.summary?.byRuleSet} ruleSets={res.d.ruleSets} onChanged={() => setReload(x => x + 1)} />
       {v.months.length > 0 && (
         <Card>
           <SLabel>By month · day trades</SLabel>
