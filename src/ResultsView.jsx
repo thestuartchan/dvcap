@@ -207,6 +207,7 @@ function JournalPanel({ lockKind = null }) {
           <Tile label="Own · copy" value={`${usd(s.own?.net)} · ${usd(s.copy?.net)}`} sub={`${s.own?.n ?? 0} own · ${s.copy?.n ?? 0} copy`} />
         </Card>
       )}
+      {d && s && !lockKind && (s.byRuleSet || []).length > 0 && <RuleSetTable rows={s.byRuleSet} />}
       {d && s && Object.keys(s.byKind || {}).length > 1 && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 12.5 }}>
           {Object.entries(s.byKind).map(([k, v]) => (
@@ -341,6 +342,43 @@ function SleeveEditor({ sleeves, onSaved }) {
   );
 }
 
+// BY RULE SET (30 Dec 2026, as the Trade Journal page shows it): each period runs from the day a rule
+// set was adopted to the day before the next; per trade is compared with the period before. From the
+// journal's own summary (lib/tradeJournal.js byRuleSet), so it follows the view's filters.
+function RuleSetTable({ rows }) {
+  if (!rows?.length) return null;
+  const th = { ...LBL, textAlign: "right", padding: "4px 10px 4px 0", whiteSpace: "nowrap" };
+  const td = { textAlign: "right", fontSize: 12.5, padding: "7px 10px 7px 0", fontVariantNumeric: "tabular-nums", borderTop: "1px solid " + C.bdr, whiteSpace: "nowrap" };
+  const day = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  return (
+    <Card>
+      <SLabel>By rule set · each period runs from the day a set was adopted</SLabel>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ borderCollapse: "collapse", width: "100%" }}>
+          <thead><tr><th style={{ ...th, textAlign: "left" }}>Period</th><th style={th}>Trades</th><th style={th}>Won</th><th style={th}>Per trade</th><th style={th}>Per day</th><th style={th}>Net</th></tr></thead>
+          <tbody>{[...rows].reverse().map(r => (
+            <tr key={`${r.from}-${r.name}`}>
+              <td style={{ ...td, textAlign: "left", whiteSpace: "normal" }}>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 7 }}>
+                  {r.n != null && <span style={{ display: "inline-grid", placeItems: "center", minWidth: 18, height: 18, padding: "0 5px", borderRadius: 9, background: C.aBg, border: "1px solid " + C.aBdr, color: C.amber, fontSize: 10.5, fontWeight: 800 }}>{r.n}</span>}
+                  <b>{r.name}</b>
+                </div>
+                <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>{day(r.from)} – {r.open ? "now" : day(r.to)}</div>
+              </td>
+              <td style={td}>{r.trades}</td>
+              <td style={td}>{pctOr(r.winRate)}</td>
+              <td style={{ ...td, color: tone(r.perTrade) }}>{usd(r.perTrade)}{r.perTradeChange != null && <span style={{ fontSize: 11.5, marginLeft: 6, color: tone(r.perTradeChange) }}>{r.perTradeChange >= 0 ? "▲" : "▼"} {usd(Math.abs(r.perTradeChange)).replace("+", "")}</span>}</td>
+              <td style={{ ...td, color: tone(r.perDay) }}>{usd(r.perDay)}</td>
+              <td style={{ ...td, color: tone(r.net), fontWeight: 700 }}>{usd(r.net)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <div style={{ fontSize: 11.5, color: C.muted, marginTop: 6 }}>▲▼ per trade against the period before · rule sets are added and edited on the Trade Journal page</div>
+    </Card>
+  );
+}
+
 // THE EQUITY CURVE, as the Trade Journal page draws it (lib/dayTradeView.js equitySeries): own,
 // all, the smoothed median, every trade at the median, rule sets marked where they were adopted,
 // faint month edges, and each day's result in bars below. Lines switch on and off from the legend.
@@ -471,6 +509,7 @@ function DayTradePanel() {
       </Card>
       <SleeveEditor key={(sleeves || []).map(x => x.from + x.capital + x.riskPct).join("|")} sleeves={sleeves || []} onSaved={setSleeves} />
       {v.curve.length > 1 && <EquityCard entries={res.d.entries || []} ruleSets={res.d.ruleSets || []} sleeves={sleeves || []} has={has} unit={unit} setUnit={setUnit} />}
+      <RuleSetTable rows={res.d.summary?.byRuleSet} />
       {v.months.length > 0 && (
         <Card>
           <SLabel>By month · day trades</SLabel>
