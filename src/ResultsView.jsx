@@ -181,8 +181,7 @@ function JournalPanel({ lockKind = null, noKinds = [] }) {
   // BY MONTH AND WEEK (30 Dec 2026, as the Trade Journal page lists them): weeks fold, so a long period stays short.
   const groups = groupTrades(entries, { q });
   const allWeeks = groups.flatMap(g => g.weeks.map(w => w.key));
-  const shownCount = groups.reduce((a, g) => a + g.n, 0);
-  const openSet = open || new Set(q || shownCount <= 25 ? allWeeks : allWeeks.slice(0, 1));
+  const openSet = open || new Set(q ? allWeeks : allWeeks.slice(0, 1));
   const isOpen = (k) => openSet.has(k);
   const flip = (k) => setOpen(() => { const x = new Set(openSet); if (x.has(k)) x.delete(k); else x.add(k); return x; });
   const allOpen = allWeeks.length > 0 && allWeeks.every(isOpen);
@@ -233,7 +232,6 @@ function JournalPanel({ lockKind = null, noKinds = [] }) {
           <Tile label="Own · copy" value={`${usd(s.own?.net)} · ${usd(s.copy?.net)}`} sub={`${s.own?.n ?? 0} own · ${s.copy?.n ?? 0} copy`} />
         </Card>
       )}
-      {d && s && !lockKind && <RuleSetTable rows={s.byRuleSet} ruleSets={d.ruleSets} onChanged={() => setN(x => x + 1)} />}
       {d && s && Object.keys(s.byKind || {}).length > 1 && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 12.5 }}>
           {Object.entries(s.byKind).map(([k, v]) => (
@@ -473,6 +471,13 @@ const LINE_HELP = {
   med: "Own P&L smoothed with a rolling median of trading days, then lightly averaged: the trend without one-day spikes and drops. The last few days are provisional.",
   mtr: "Your own trades re-run as if every one had earned your median own trade. Flat or falling while the solid line climbs means the result rests on a few outsized winners.",
 };
+// A rule marker's label: centred on its line, but anchored left of it near the right edge and right of
+// it near the left edge, so a long name is not cut off (30 Dec 2026). Two rows alternate.
+const ruleLabel = (r, k, frac) => function RuleLabel({ viewBox }) {
+  if (!viewBox) return null;
+  const anchor = frac > 0.8 ? "end" : frac < 0.12 ? "start" : "middle";
+  return <text x={viewBox.x + (anchor === "end" ? -4 : anchor === "start" ? 4 : 0)} y={viewBox.y - 6 - (k % 2 ? 14 : 0)} textAnchor={anchor} fill={C.amber} fontSize={10} fontWeight={700}>{`${r.n} · ${r.name}`.slice(0, 52)}</text>;
+};
 const readHidden = () => { try { const a = JSON.parse(localStorage.getItem("dvcap:day:hide") || "[]"); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); } };
 const shortDay = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -524,7 +529,7 @@ function EquityCard({ entries, ruleSets, sleeves, has, unit, setUnit }) {
             <YAxis tick={{ fontSize: 10, fill: C.lbl }} width={56} tickFormatter={uTick} />
             <ReferenceLine y={0} stroke={C.bdrMd} />
             {q.rules.map((r, k) => <ReferenceLine key={`r${r.n}`} x={r.at} stroke={C.amber} strokeDasharray="3 4"
-              label={{ value: `${r.n} · ${r.name}`.slice(0, 30), position: "top", fill: C.amber, fontSize: 10, fontWeight: 700, dy: k % 2 ? -14 : 0 }} />)}
+              label={ruleLabel(r, k, q.pts.findIndex(p => p.date === r.at) / Math.max(1, q.pts.length - 1))} />)}
             <Tooltip content={<EquityTip fmt={uFmt} hidden={hidden} />} />
             {lines.filter(([k]) => !hidden.has(k)).map(([k, , col, dash, w]) => <Line key={k} type="monotone" dataKey={k} stroke={col} strokeWidth={w} strokeDasharray={dash} strokeLinecap="round" dot={false} isAnimationActive={false} connectNulls />)}
           </ComposedChart>
@@ -542,7 +547,7 @@ function EquityCard({ entries, ruleSets, sleeves, has, unit, setUnit }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4 }}>Bars: each day&apos;s own result. Rule sets come from the journal&apos;s rule sets.</div>
+      <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4 }}>Bars: each day&apos;s own result. Rule sets are day trading&apos;s: edit them in the By rule set card below.</div>
     </Card>
   );
 }
