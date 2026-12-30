@@ -16,6 +16,7 @@ eq('months: position return and the day trades taken out', b.months.map(m => [m.
 eq('months: Tactical\'s trading sleeve and P&L lose the day trades', [b.months[0].sleeves, b.months[0].pnl], [{ trading: 25, long: 10 }, 35]);
 eq('a day trade after the last NAV day waits', b.dayAfterLastNav, 7);
 eq('swings stay in the position book', b.dayTotal, 15);
+eq('in dollars: cumulative account and Position Book P&L', b.usd.map(u => [u.acct, u.pos]), [[50, 10], [30, 15], [40, 25]]);
 eq('no account history: nothing', positionBook({ ok: false }), null);
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

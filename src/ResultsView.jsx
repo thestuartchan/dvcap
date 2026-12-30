@@ -181,10 +181,12 @@ function JournalPanel({ lockKind = null, noKinds = [] }) {
   // BY MONTH AND WEEK (30 Dec 2026, as the Trade Journal page lists them): weeks fold, so a long period stays short.
   const groups = groupTrades(entries, { q });
   const allWeeks = groups.flatMap(g => g.weeks.map(w => w.key));
-  const openSet = open || new Set(q ? allWeeks : allWeeks.slice(0, 1));
+  // Months fold too (30 Dec 2026): a month's key is "M:YYYY-MM". By default the newest month and its newest week are open.
+  const allMonths = groups.map(g => `M:${g.month}`), allKeys = [...allMonths, ...allWeeks];
+  const openSet = open || new Set(q ? allKeys : [...allMonths.slice(0, 1), ...allWeeks.slice(0, 1)]);
   const isOpen = (k) => openSet.has(k);
   const flip = (k) => setOpen(() => { const x = new Set(openSet); if (x.has(k)) x.delete(k); else x.add(k); return x; });
-  const allOpen = allWeeks.length > 0 && allWeeks.every(isOpen);
+  const allOpen = allKeys.length > 0 && allKeys.every(isOpen);
   const pill = (on) => ({ fontSize: 12.5, fontWeight: 700, padding: "6px 11px", borderRadius: 999, cursor: "pointer", border: "1.5px solid " + C.bdr, background: on ? C.text : "transparent", color: on ? C.surf : C.text });
   const th = { ...LBL, textAlign: "left", padding: "4px 8px", whiteSpace: "nowrap" };
   const td = { padding: "6px 8px", fontSize: 13, borderTop: "1px solid " + C.bdr, whiteSpace: "nowrap", verticalAlign: "top" };
@@ -248,21 +250,22 @@ function JournalPanel({ lockKind = null, noKinds = [] }) {
           <Card style={{ minWidth: 0 }}>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
               <input id="j-search" value={q} onChange={e => { setQ(e.target.value); setOpen(null); }} placeholder="Search symbol, trader, lesson, tag" autoComplete="off" style={{ ...IN, marginTop: 0, flex: "1 1 200px", width: "auto" }} />
-              {allWeeks.length > 1 && <button id="j-expand" style={BTN} onClick={() => setOpen(allOpen ? new Set() : new Set(allWeeks))}>{allOpen ? "Fold all" : "Expand all"}</button>}
+              {allKeys.length > 2 && <button id="j-expand" style={BTN} onClick={() => setOpen(allOpen ? new Set() : new Set(allKeys))}>{allOpen ? "Fold all" : "Expand all"}</button>}
             </div>
             <div style={{ overflowX: "auto" }}>
               <table style={{ borderCollapse: "collapse", width: "100%" }}>
                 <thead><tr><th style={th}>Closed</th><th style={th}>Trade</th><th style={{ ...th, textAlign: "right" }}>P&amp;L, USD</th><th style={{ ...th, textAlign: "right" }}>R</th><th style={th}>Lesson</th></tr></thead>
                 {groups.map(g => (
                   <tbody key={g.month}>
-                    <tr><td colSpan={5} style={{ padding: "12px 8px 6px", background: C.inset, borderTop: "1px solid " + C.bdr }}>
+                    <tr onClick={() => flip(`M:${g.month}`)} style={{ cursor: "pointer" }} aria-expanded={isOpen(`M:${g.month}`)}><td colSpan={5} style={{ padding: "12px 8px 8px", background: C.inset, borderTop: "1px solid " + C.bdr }}>
                       <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+                        <span style={{ display: "inline-block", width: 12, color: C.muted, transform: isOpen(`M:${g.month}`) ? "rotate(90deg)" : "none", transition: "transform .2s" }}>›</span>
                         <b style={{ fontSize: 13.5 }}>{monthName(g.month)}</b>
                         <span style={{ fontSize: 12, color: C.muted }}>{g.n} trade{g.n === 1 ? "" : "s"} · {pctOr(g.winRate)} won</span>
                         <b style={{ marginLeft: "auto", fontSize: 13.5, color: tone(g.net), fontVariantNumeric: "tabular-nums" }}>{usd(g.net)}</b>
                       </div>
                     </td></tr>
-                    {g.weeks.map(w => (
+                    {isOpen(`M:${g.month}`) && g.weeks.map(w => (
                       <WeekRows key={w.key} w={w} open={isOpen(w.key)} onFlip={() => flip(w.key)} sel={sel} onPick={setPick} td={td} tdn={tdn} />
                     ))}
                   </tbody>
