@@ -30,6 +30,8 @@
   --heat-neg: #7A4FB0;
   --heat-on: #FAFAFA;
   --accent: #2F4FB3;
+  --line-med: #0A7EA4;   /* the Day trading curve's smoothed median (src/ResultsView.jsx) */
+  --line-mtr: #C0266D;   /* …and its every-trade-at-median line */
   --accent-bg: #E8ECF7;
   --accent-bdr: #BCC7EA;
   --pos: #2E7D5B;
@@ -138,6 +140,8 @@
   --heat-neg: #6B21A8;
   --heat-on: #FFFFFF;
   --accent: #1E40AF;
+  --line-med: #0A7EA4;   /* the Day trading curve's smoothed median (src/ResultsView.jsx) */
+  --line-mtr: #C0266D;   /* …and its every-trade-at-median line */
   --accent-bg: #EFF6FF;
   --accent-bdr: #BFDBFE;
   --pos: #166534;
@@ -248,6 +252,8 @@
   --heat-neg: #614793;
   --heat-on: #E6E8EE;
   --accent: #8FA6EA;
+  --line-med: #22D3EE;   /* the Day trading curve's smoothed median (src/ResultsView.jsx) */
+  --line-mtr: #F472B6;   /* …and its every-trade-at-median line */
   --accent-bg: #1D2540;
   --accent-bdr: #34437A;
   --pos: #6CC49B;

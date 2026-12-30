@@ -1004,7 +1004,10 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     try {
       const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
-      const kind = /^(day|swing|hold|hedge|family)$/.test(String(req.query?.kind || '')) ? String(req.query.kind) : null;
+      // kind: one kind; kinds: a comma list (the Results page's multi-select), unknown ones dropped.
+      const KINDS_OK = /^(day|swing|hold|hedge|family)$/;
+      const list = String(req.query?.kinds || '').split(',').filter(k => KINDS_OK.test(k));
+      const kind = list.length ? [...new Set(list)] : KINDS_OK.test(String(req.query?.kind || '')) ? String(req.query.kind) : null;
       const scope = /^(own|copy)$/.test(String(req.query?.scope || '')) ? String(req.query.scope) : 'all';
       return res.status(200).json(await readTradeJournal({ from: day(req.query?.from), to: day(req.query?.to), kind, scope }));
     } catch { console.error('book2 journal failed'); return res.status(200).json({ ok: false, why: 'the journal could not be read' }); }
