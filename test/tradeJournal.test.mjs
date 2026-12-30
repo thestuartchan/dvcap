@@ -129,6 +129,11 @@ const plan = { id: 'pl1', state: 'closed', qty: 10, filled: 10, stagedAt: '2026-
   const e = { pnlUsd: -1000, kind: 'day', instrument: 'option', qty: 1, avgIn: 1, multiplier: 100, ccy: 'USD' };
   eq('no plan: Stu\'s 1R', plannedRisk(e, null), { usd: ONE_R_USD, basis: '1R: no plan' });
   eq('…so −$1,000 is −0.5R', rOf(-1000, plannedRisk(e, null)), -0.5);
+  // A day trade with no plan, closed while a day-trading sleeve row was in force: that row's 1R (made-up figures).
+  const SL = [{ from: '2026-06-01', capital: 1000, riskPct: 0.05 }, { from: '2026-07-01', capital: 4000, riskPct: 0.01 }];
+  eq('day trade, no plan, sleeve in force: the sleeve\'s 1R', plannedRisk({ ...e, kind: 'day', closeDate: '2026-06-10' }, null, { sleeves: SL }), { usd: 50, basis: '1R: the day-trading sleeve from 2026-06-01 (no plan)' });
+  eq('…the later row from its date', plannedRisk({ ...e, kind: 'day', closeDate: '2026-07-01' }, null, { sleeves: SL }).usd, 40);
+  eq('…before the first row, and for a swing: Stu\'s 1R', [plannedRisk({ ...e, kind: 'day', closeDate: '2026-05-29' }, null, { sleeves: SL }).usd, plannedRisk({ ...e, kind: 'swing', closeDate: '2026-06-10' }, null, { sleeves: SL }).usd], [ONE_R_USD, ONE_R_USD]);
   eq('a family tag wins', kindOf({ source: 'console', tags: ['family'], date: '2026-11-01', closeDate: '2026-11-20' }), 'family');
   eq('a hedge sleeve', kindOf({ source: 'console', sleeve: 'hedges', date: '2026-11-01', closeDate: '2026-11-20' }), 'hedge');
   eq('a swing kept 30 days is a hold', kindOf({ source: 'console', sleeve: 'trading', date: '2026-10-01', closeDate: '2026-11-05' }), 'hold');
