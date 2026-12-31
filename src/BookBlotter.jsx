@@ -177,7 +177,15 @@ const LIQ_NEAR_PCT = 15;
 // A crypto row's drawer (lib/cryptoBook.js): the venue's own numbers, and the book Stu files it under.
 function CryptoDrawer({ row, books, onBook, onRefresh, busy, at }) {
   const perp = row.kind === "perp";
-  const rows = [
+  // An on-chain wallet token (lib/cryptoBook.js walletRow): the weekly snapshot's balance and price; no cost basis.
+  const rows = row.kind === "wallet" ? [
+    ["Venue", `${row.venue} · the weekly wallet snapshot${row.markAsOf ? `, ${String(row.markAsOf).slice(0, 10)}` : ""}`],
+    ["Holding", num(row.qty, 6)],
+    ["Price", row.mark != null ? `${cp(row.mark, "USD")}${row.thin ? " · thin market" : ""}` : "no price found"],
+    ["Value", row.value != null ? `${cp(row.value, "USD", 0)}${row.thin ? " · thin market: kept out of the total" : ""}` : "—"],
+    ["Contract", row.verified ? "verified on chain" : row.acquired ? "bought by a swap (contract not verified)" : "kept by the weekly card's gate"],
+    ["P&L", "no cost basis for wallet tokens yet"],
+  ] : [
     ["Venue", `Hyperliquid ${perp ? "perp" : "spot"} · read live${at ? ` ${new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}`],
     ["Side", `${row.side} ${num(row.qty, 6)}${perp && row.leverage ? ` · ${row.leverage}× ${row.leverageType || ""}` : ""}`],
     ["Entry", row.avg != null ? cp(row.avg, "USD") : "—"],
@@ -391,7 +399,7 @@ export function BookBlotter() {
   const crypto = cx?.ok ? (cx.rows || []) : [];
   const shown = view === "all" ? all : view === "crypto" ? [] : all.filter(r => (r.book || "none") === view);
   // Crypto is its own account: one group of its own at the bottom, never mixed into the IBKR groups.
-  const grouped = [...groupRows(shown, by, d.groups), ...((view === "all" || view === "crypto") && crypto.length ? [["Crypto · Hyperliquid", crypto]] : [])];
+  const grouped = [...groupRows(shown, by, d.groups), ...((view === "all" || view === "crypto") && crypto.length ? [["Crypto · Hyperliquid and wallet", crypto]] : [])];
   // Nothing picked: the first row as the table shows it.
   const row = shown.find(r => r.id === pick) || all.find(r => r.id === pick) || crypto.find(r => r.id === pick) || grouped[0]?.[1]?.[0] || null;
   const th = { ...LBL, textAlign: "left", padding: "4px 8px", whiteSpace: "nowrap" };
@@ -460,7 +468,7 @@ export function BookBlotter() {
                       return (
                         <tr key={r.id} onClick={() => pickRow(r.id)} style={{ cursor: "pointer", background: row?.id === r.id ? alpha(C.blue, 0x12) : "transparent", boxShadow: row?.id === r.id ? `inset 3px 0 ${C.blue}` : "none" }}>
                           <td style={{ ...td, whiteSpace: "normal" }}><b>{r.label}</b>{r.side === "short" ? " · short" : ""}{r.pair && by !== "pair" ? <span style={{ color: C.muted, fontSize: 12 }}> · {r.pair.name}</span> : null}
-                            <div style={{ fontSize: 11.5, color: C.muted }}>{num(r.qty, 4)} @ {cp(r.avg, r.currency)} · mark {cp(r.mark, r.currency)}{r.leverage ? ` · ${r.leverage}×` : ""}{r.thin ? " · thin market" : ""}</div></td>
+                            <div style={{ fontSize: 11.5, color: C.muted }}>{r.kind === "wallet" ? `${num(r.qty, 4)} · ${r.venue} · ${r.mark != null ? `${cp(r.mark, "USD")} · worth ${cp(r.value, "USD", 0)}` : "no price"}` : `${num(r.qty, 4)} @ ${cp(r.avg, r.currency)} · mark ${cp(r.mark, r.currency)}${r.leverage ? ` · ${r.leverage}×` : ""}`}{r.thin ? " · thin market" : ""}</div></td>
                           <td style={{ ...tdn, color: tone(r.pnl) }} title={r.currency !== "USD" && r.pnlUsd != null ? `≈ ${cm(r.pnlUsd)}` : undefined}>{cm(r.pnl, r.currency)}</td>
                           <td style={{ ...tdn, color: tone(r.pnlPct) }}>{pct(r.pnlPct)}</td>
                           <td style={{ ...tdn, color: C.mid }}>{daysSince(r.opened)}</td>
