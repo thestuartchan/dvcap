@@ -157,7 +157,7 @@ export function RiskView({ mstate = null, allocations = null, onGo = () => {} })
             ["Perp exposure", `${usd(cx.totals.perpNotional, true)} net · ${usd(cx.totals.perpGross)} gross`],
             ["Spot", `${usd(cx.totals.spotValue)}${cx.totals.spotThin ? ` · ${cx.totals.spotThin} thin, left out` : ""}`],
             ["Nearest liquidation", cx.totals.nearestLiq ? `${cx.totals.nearestLiq.label}: ${(+cx.totals.nearestLiq.pct).toFixed(1)}% away` : "no perp open", cx.totals.nearestLiq && cx.totals.nearestLiq.pct < 15 ? C.amber : undefined],
-            ...(cx.wallet?.value != null ? [["Wallet (on chain)", `${usd(cx.wallet.value)} · snapshot ${String(cx.wallet.at || "").slice(0, 10)}`]] : []),
+            ...(cx.wallet?.value != null ? [["Wallet (on chain)", `${usd(cx.wallet.value)} · ${cx.wallet.tokens} token${cx.wallet.tokens === 1 ? "" : "s"}${cx.wallet.unpriced ? ` (${cx.wallet.unpriced} unpriced)` : ""} · snapshot ${String(cx.wallet.at || "").slice(0, 10)} · listed in Positions`]] : []),
             ["Not in", "NLV, allocation or the QQQ scenarios above: a separate account, and crypto has no stable beta to QQQ"],
           ]} />
         </Card>

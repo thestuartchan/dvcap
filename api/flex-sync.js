@@ -130,6 +130,7 @@ import { buildBook, migrateRows, compareBooks, BOOK2_NOTES_KEY, BOOK2_SHADOW_KEY
 import { bookRiskPayload } from '../lib/bookRiskFeed.js';
 import { IDEAS_KEY, pipelineView } from '../lib/ideas.js';
 import { cryptoView, walletSummary, setCryptoBook, CRYPTO_VIEW_KEY, CRYPTO_NOTES_KEY, CRYPTO_TTL_S } from '../lib/cryptoBook.js';
+import { hiddenSymbols } from '../lib/walletcard.js';
 import { fetchHlAccount, fetchHlSpot, fetchSpotContext, fetchHyperliquid } from '../lib/hyperliquid.js';
 import { BOOK2_RISK_PX_KEY, fxSymbolsOf, ratesFrom } from '../lib/bookRisk.js';
 import { yahooDailyMap } from '../lib/yahoo.js';
@@ -972,7 +973,7 @@ export default async function handler(req, res) {
         kvGetJson(WALLET_SNAPSHOT_KEY).catch(() => null), kvGetJson(CRYPTO_NOTES_KEY).catch(() => null)]);
       const spot = await fetchHlSpot({ context: spotCtx });
       const at = new Date().toISOString();
-      const raw = { account, markets: mk?.markets || {}, spot, wallet: walletSummary(snap) };
+      const raw = { account, markets: mk?.markets || {}, spot, wallet: walletSummary(snap, { hide: hiddenSymbols() }) };
       await kvSetJsonEx(CRYPTO_VIEW_KEY, { at, raw }, CRYPTO_TTL_S * 5).catch(() => {});
       return res.status(200).json(cryptoView({ ...raw, notes: notes || {}, at }));
     } catch { console.error('book2 crypto failed'); return res.status(200).json({ ok: false, why: 'crypto could not be read' }); }

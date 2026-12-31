@@ -20,9 +20,25 @@ eq('the view: dust dropped, thin kept but out of the total', [v.rows.map(r => r.
 eq('venue value = perp equity + spot; nearest liquidation named', [v.totals.venueValue, v.totals.nearestLiq.pct], [530, 27.27]);
 eq('nothing answers: says why', cryptoView({ account: { ok: false, error: 'HYPERLIQUID_ADDRESS is not set', configured: false } }).why, 'HYPERLIQUID_ADDRESS is not set');
 
-eq('wallet summary: on-chain, vouched and priced only, Hyperliquid left to the live read', walletSummary({ at: '2026-12-27T22:00:00Z', rows: [
-  { chain: 'Arbitrum', total: 2, price: 10, verified: true }, { chain: 'Hyperliquid', total: 5, price: 1 }, { chain: 'Base', total: 1, price: null }, { chain: 'Base', total: 9, price: 9, verified: false }] }),
-  { at: '2026-12-27T22:00:00Z', value: 20, tokens: 1, unpriced: 2, chains: 1 });
+{
+  // The wallet through the weekly card's gate (made-up tokens): a swapped-into unverified token is kept,
+  // an unsolicited airdrop and a hidden symbol are not; thin and unpriced are listed but not summed.
+  const snap = { at: '2026-12-27T22:00:00Z', rows: [
+    { coin: 'ZZA', chain: 'Arbitrum', total: 2, price: 10, verified: true },
+    { coin: 'ZZB', chain: 'Robinhood Chain', total: 100, price: 0.5, verified: false, acquired: true },
+    { coin: 'ZZC', chain: 'Robinhood Chain', total: 50, price: 1, thin: true, verified: false, acquired: true },
+    { coin: 'ZZD', chain: 'Base', total: 3, price: null, verified: true },
+    { coin: 'SPAM', chain: 'Base', total: 9, price: 9, verified: false, viaPool: true, acquired: false },
+    { coin: 'ZZH', chain: 'Base', total: 4, price: 2, verified: true },
+    { coin: 'ZZL', chain: 'Hyperliquid', total: 5, price: 1, verified: true }] };
+  const w = walletSummary(snap, { hide: new Set(['ZZH']) });
+  eq('wallet: the weekly card\'s gate, not "verified only"', [w.rows.map(r => r.coin), w.value, w.tokens, w.thin, w.unpriced, w.withheld], [['ZZA', 'ZZB', 'ZZC', 'ZZD'], 70, 4, 1, 1, 2]);
+  const v2 = cryptoView({ account: { ok: true, account: { accountValue: 0 }, positions: [] }, spot: { ok: true, rows: [] }, wallet: w, notes: { 'wallet-RobinhoodChain-ZZB': { book: 'tactical' } } });
+  const zb = v2.rows.find(r => r.symbol === 'ZZB');
+  eq('wallet rows in the crypto account: venue, value, book (default Core, a note wins)', [v2.rows.length, zb.venue, zb.value, zb.book, v2.rows.find(r => r.symbol === 'ZZA').book, v2.totals.walletValue], [4, 'Robinhood Chain wallet', 50, 'tactical', 'core', 70]);
+  eq('a thin token is valued but kept out of exposure', [v2.rows.find(r => r.symbol === 'ZZC').value, v2.rows.find(r => r.symbol === 'ZZC').deltaUsd], [50, null]);
+  eq('a wallet row can be filed under a book', setCryptoBook({}, { id: 'wallet-RobinhoodChain-ZZB', book: 'core' }).notes, { 'wallet-RobinhoodChain-ZZB': { book: 'core' } });
+}
 
 eq('set a book; clear it; refuse a bad id or book', [setCryptoBook({}, { id: 'hl-perp-ZZC', book: 'hedge' }).notes, setCryptoBook({ 'hl-perp-ZZC': { book: 'hedge' } }, { id: 'hl-perp-ZZC', book: null }).notes, !!setCryptoBook({}, { id: 'x', book: 'core' }).error, !!setCryptoBook({}, { id: 'hl-spot-ZZT', book: 'nope' }).error],
   [{ 'hl-perp-ZZC': { book: 'hedge' } }, {}, true, true]);
