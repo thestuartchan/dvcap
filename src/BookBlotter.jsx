@@ -175,7 +175,26 @@ function PairBox({ row, rows, pairs, onEdit, busy }) {
 
 const LIQ_NEAR_PCT = 15;
 // A crypto row's drawer (lib/cryptoBook.js): the venue's own numbers, and the book Stu files it under.
-function CryptoDrawer({ row, books, onBook, onRefresh, busy, at }) {
+// A wallet token's cost basis: the average paid per token, or the total paid (divided by the holding).
+function CostEditor({ row, onCost, busy }) {
+  const [avg, setAvg] = useState(row.avg != null ? String(row.avg) : "");
+  const [total, setTotal] = useState("");
+  const n = (v) => { const x = parseFloat(String(v).replace(/[$,\s]/g, "")); return Number.isFinite(x) ? x : null; };
+  const IN = { fontSize: 12.5, padding: "4px 8px", borderRadius: 8, border: "1.5px solid " + C.bdr, background: C.surf, color: C.text, width: 120 };
+  const save = () => onCost(row.id, n(total) != null ? { total: n(total), qty: row.qty } : { avg: n(avg) });
+  return (
+    <div style={{ borderTop: "1px solid " + C.bdr, marginTop: 10, paddingTop: 8, display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
+      <label style={{ ...LBL, display: "grid", gap: 3 }}>Avg cost a token, USD<input id="wallet-avg" inputMode="decimal" value={avg} onChange={e => { setAvg(e.target.value); setTotal(""); }} style={IN} /></label>
+      <span style={{ fontSize: 12, color: C.muted, paddingBottom: 6 }}>or</span>
+      <label style={{ ...LBL, display: "grid", gap: 3 }}>Total paid, USD<input id="wallet-total" inputMode="decimal" value={total} onChange={e => { setTotal(e.target.value); setAvg(""); }} placeholder={row.cost != null ? String(Math.round(row.cost)) : ""} style={IN} /></label>
+      <button id="wallet-cost-save" style={BTN} disabled={busy || (n(avg) == null && n(total) == null)} onClick={save}>Save cost</button>
+      {row.avg != null && <button style={{ ...BTN, color: C.red }} disabled={busy} onClick={() => onCost(row.id, { avg: null })}>Clear</button>}
+      <span style={{ fontSize: 11.5, color: C.muted, flexBasis: "100%" }}>Total paid is divided by the holding now ({num(row.qty, 4)}). Update it when you add or sell some.</span>
+    </div>
+  );
+}
+
+function CryptoDrawer({ row, books, onBook, onCost, onRefresh, busy, at }) {
   const perp = row.kind === "perp";
   // An on-chain wallet token (lib/cryptoBook.js walletRow): the weekly snapshot's balance and price; no cost basis.
   const rows = row.kind === "wallet" ? [
@@ -184,7 +203,8 @@ function CryptoDrawer({ row, books, onBook, onRefresh, busy, at }) {
     ["Price", row.mark != null ? `${cp(row.mark, "USD")}${row.thin ? " · thin market" : ""}` : "no price found"],
     ["Value", row.value != null ? `${cp(row.value, "USD", 0)}${row.thin ? " · thin market: kept out of the total" : ""}` : "—"],
     ["Contract", row.verified ? "verified on chain" : row.acquired ? "bought by a swap (contract not verified)" : "kept by the weekly card's gate"],
-    ["P&L", "no cost basis for wallet tokens yet"],
+    ["Cost", row.avg != null ? `${cp(row.avg, "USD")} a token · ${cp(row.cost, "USD", 0)} in all${row.costAt ? ` · typed ${String(row.costAt).slice(0, 10)}` : ""}` : "not entered yet: type it below"],
+    ["P&L", row.pnl != null ? `${cm(row.pnl)} (${pct(row.pnlPct)})${row.thin ? " · on a thin market's price" : ""}` : row.avg != null ? "no price to mark it" : "—"],
   ] : [
     ["Venue", `Hyperliquid ${perp ? "perp" : "spot"} · read live${at ? ` ${new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}`],
     ["Side", `${row.side} ${num(row.qty, 6)}${perp && row.leverage ? ` · ${row.leverage}× ${row.leverageType || ""}` : ""}`],
@@ -211,6 +231,7 @@ function CryptoDrawer({ row, books, onBook, onRefresh, busy, at }) {
         <span style={{ fontSize: 11.5, color: C.muted }}>{row.bookSet ? "set by you" : "default: change it here"}</span>
         <button onClick={onRefresh} style={{ ...BTN, marginLeft: "auto" }}>Re-read</button>
       </div>
+      {row.kind === "wallet" && <CostEditor key={row.id + (row.avg ?? "")} row={row} onCost={onCost} busy={busy} />}
       <div style={{ fontSize: 11.5, color: C.muted, marginTop: 8 }}>Its own account: never in IBKR&apos;s totals or its check. Read-only from the address in the environment.</div>
     </Card>
   );
@@ -366,6 +387,15 @@ export function BookBlotter() {
     } catch (e) { setNote({ ok: false, text: String(e.message || e) }); }
     setBusy(false);
   };
+  const onCryptoCost = async (id, body) => {
+    setBusy(true); setNote(null);
+    try {
+      const r = await fetch("/api/flex-sync?book2=crypto-cost", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, ...body }) }).then(x => x.json());
+      if (!r?.ok) throw new Error(r?.why || "the cost was not saved");
+      setNote({ ok: true, text: body.avg === null ? "Cost cleared" : "Cost saved" }); await loadCrypto();
+    } catch (e) { setNote({ ok: false, text: String(e.message || e) }); }
+    setBusy(false);
+  };
   const onRule = async (edit) => {
     setBusy(true); setNote(null);
     let ok = false;
@@ -468,7 +498,7 @@ export function BookBlotter() {
                       return (
                         <tr key={r.id} onClick={() => pickRow(r.id)} style={{ cursor: "pointer", background: row?.id === r.id ? alpha(C.blue, 0x12) : "transparent", boxShadow: row?.id === r.id ? `inset 3px 0 ${C.blue}` : "none" }}>
                           <td style={{ ...td, whiteSpace: "normal" }}><b>{r.label}</b>{r.side === "short" ? " · short" : ""}{r.pair && by !== "pair" ? <span style={{ color: C.muted, fontSize: 12 }}> · {r.pair.name}</span> : null}
-                            <div style={{ fontSize: 11.5, color: C.muted }}>{r.kind === "wallet" ? `${num(r.qty, 4)} · ${r.venue} · ${r.mark != null ? `${cp(r.mark, "USD")} · worth ${cp(r.value, "USD", 0)}` : "no price"}` : `${num(r.qty, 4)} @ ${cp(r.avg, r.currency)} · mark ${cp(r.mark, r.currency)}${r.leverage ? ` · ${r.leverage}×` : ""}`}{r.thin ? " · thin market" : ""}</div></td>
+                            <div style={{ fontSize: 11.5, color: C.muted }}>{r.kind === "wallet" ? `${num(r.qty, 4)}${r.avg != null ? ` @ ${cp(r.avg, "USD")}` : ""} · ${r.venue} · ${r.mark != null ? `${cp(r.mark, "USD")} · worth ${cp(r.value, "USD", 0)}` : "no price"}${r.avg == null ? " · no cost yet" : ""}` : `${num(r.qty, 4)} @ ${cp(r.avg, r.currency)} · mark ${cp(r.mark, r.currency)}${r.leverage ? ` · ${r.leverage}×` : ""}`}{r.thin ? " · thin market" : ""}</div></td>
                           <td style={{ ...tdn, color: tone(r.pnl) }} title={r.currency !== "USD" && r.pnlUsd != null ? `≈ ${cm(r.pnlUsd)}` : undefined}>{cm(r.pnl, r.currency)}</td>
                           <td style={{ ...tdn, color: tone(r.pnlPct) }}>{pct(r.pnlPct)}</td>
                           <td style={{ ...tdn, color: C.mid }}>{daysSince(r.opened)}</td>
@@ -488,7 +518,7 @@ export function BookBlotter() {
         </Card>
         <div id="position-drawer" style={{ position: "sticky", top: 12, minWidth: 0 }}>
           {row?.venue
-            ? <CryptoDrawer key={row.id} row={row} books={d.books} onBook={onCryptoBook} onRefresh={() => loadCrypto(true)} busy={busy} at={cx?.at} />
+            ? <CryptoDrawer key={row.id} row={row} books={d.books} onBook={onCryptoBook} onCost={onCryptoCost} onRefresh={() => loadCrypto(true)} busy={busy} at={cx?.at} />
             : <Drawer key={row?.id || "none"} row={row} allRows={all} pairs={d.pairs} books={d.books} onEdit={onEdit} onRule={onRule} busy={busy} />}
         </div>
       </div>
