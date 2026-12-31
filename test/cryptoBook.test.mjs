@@ -1,5 +1,5 @@
 // test/cryptoBook.test.mjs — crypto as its own account in Positions (lib/cryptoBook.js). Made-up coins and sizes.
-import { cryptoView, perpRow, spotRow, liqDistance, walletSummary, setCryptoBook } from '../lib/cryptoBook.js';
+import { cryptoView, perpRow, spotRow, liqDistance, walletSummary, setCryptoBook, setCryptoCost } from '../lib/cryptoBook.js';
 let pass = 0, fail = 0;
 const eq = (n, g, w) => { const ok = JSON.stringify(g) === JSON.stringify(w); console.log(`${ok ? '✅' : '❌'} ${n}` + (ok ? '' : `  got ${JSON.stringify(g)} want ${JSON.stringify(w)}`)); ok ? pass++ : fail++; };
 
@@ -42,6 +42,20 @@ eq('nothing answers: says why', cryptoView({ account: { ok: false, error: 'HYPER
 
 eq('set a book; clear it; refuse a bad id or book', [setCryptoBook({}, { id: 'hl-perp-ZZC', book: 'hedge' }).notes, setCryptoBook({ 'hl-perp-ZZC': { book: 'hedge' } }, { id: 'hl-perp-ZZC', book: null }).notes, !!setCryptoBook({}, { id: 'x', book: 'core' }).error, !!setCryptoBook({}, { id: 'hl-spot-ZZT', book: 'nope' }).error],
   [{ 'hl-perp-ZZC': { book: 'hedge' } }, {}, true, true]);
+
+{
+  // Cost basis for a wallet token (made-up figures).
+  const id = 'wallet-RobinhoodChain-ZZB', NOW = '2026-12-31T10:00:00Z';
+  const a = setCryptoCost({ [id]: { book: 'tactical' } }, { id, avg: 0.25 }, { now: NOW }).notes;
+  eq('cost: average a token, kept beside the book', a[id], { book: 'tactical', cost: { avg: 0.25, at: NOW } });
+  eq('cost: total paid divided by the holding', setCryptoCost({}, { id, total: 40, qty: 100 }, { now: NOW }).notes[id].cost.avg, 0.4);
+  eq('cost: clearing keeps the book; clearing the book keeps the cost', [setCryptoCost(a, { id, avg: null }).notes[id], setCryptoBook(a, { id, book: null }).notes[id]], [{ book: 'tactical' }, { cost: { avg: 0.25, at: NOW } }]);
+  eq('cost: wallet tokens only, and a number', [!!setCryptoCost({}, { id: 'hl-spot-ZZT', avg: 1 }).error, !!setCryptoCost({}, { id, avg: 'x' }).error, !!setCryptoCost({}, { id, total: 5 }).error], [true, true, true]);
+  const w = walletSummary({ at: NOW, rows: [{ coin: 'ZZB', chain: 'Robinhood Chain', total: 100, price: 0.5, verified: true }] });
+  const v3 = cryptoView({ account: { ok: true, account: { accountValue: 0 }, positions: [] }, spot: { ok: true, rows: [] }, wallet: w, notes: a });
+  const zb = v3.rows[0];
+  eq('a costed token has P&L; the totals sum it', [zb.avg, zb.cost, zb.pnl, zb.pnlPct, v3.totals.walletPnl, v3.totals.walletCosted], [0.25, 25, 25, 100, 25, 1]);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
