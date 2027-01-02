@@ -62,7 +62,7 @@ eq('but a numeric string is fine', coreSpread('3.3', '2.5').pp, 0.8);
   eq('the reading itself is unchanged', ok1.pp, 0.87);
 
   // The state the following morning.
-  const bad = coreSpread(3.34, 2.60, { pceDate: '2026-07-01', cpiDate: '2026-08-01' });
+  const bad = coreSpread(3.34, 2.60, { pceDate: '2026-07-01', cpiDate: '2026-08-01', now: new Date('2026-12-15T12:00:00Z') });
   eq('a one-month gap is caught', bad.sameVintage, false);
   ok('and named in both directions', /core CPI is the August print/.test(bad.vintageNote) && /core PCE is still July/.test(bad.vintageNote));
   ok('with the cause, not just the fact', /release calendar/.test(bad.vintageNote));
@@ -78,8 +78,8 @@ eq('but a numeric string is fine', coreSpread('3.3', '2.5').pp, 0.8);
 
   // Months are written out: "07" beside "08" in a sentence about two months reads as two numbers
   // rather than as the thing that differs.
-  eq('the month is a word', monthName('2026-07-01'), 'July');
-  eq('and a past year is kept', monthName('2025-11-01'), 'November 2025');
+  eq('the month is a word', monthName('2026-07-01', new Date('2026-12-15T12:00:00Z')), 'July');
+  eq('and a past year is kept', monthName('2025-11-01', new Date('2026-12-15T12:00:00Z')), 'November 2025');
 }
 
 console.log(fail ? `\n❌ ${fail} FAILED (${pass} passed)` : `\n✅ ALL ${pass} PASSED`);
