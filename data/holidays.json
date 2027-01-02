@@ -261,7 +261,6 @@
     ],
     "half": [],
     "tentative": [
-      "2027-01-01",
       "2027-03-10",
       "2027-03-11",
       "2027-03-12",
@@ -273,7 +272,7 @@
   },
   "_uae": {
     "source": "DFM circulars (annual calendar, holiday, closure and resumption circulars); UAE public calendar for years DFM has not published",
-    "checkedAt": "2027-01-01T13:08:51.203Z",
+    "checkedAt": "2027-01-02T11:44:07.780Z",
     "basis": {
       "2026": "dfm-annual",
       "2027": "feed"
@@ -313,7 +312,6 @@
       "2026-08-28": "Prophet's Birthday · DFM 11/2026",
       "2026-12-02": "Trading Holiday – 55th United Arab Emirates National Day · DFM 14/2026",
       "2026-12-03": "Trading Holiday – 55th United Arab Emirates National Day · DFM 14/2026",
-      "2027-01-01": "New Year's Day · UAE public calendar",
       "2027-03-10": "Eid al-Fitr · UAE public calendar",
       "2027-03-11": "Eid al-Fitr Holiday · UAE public calendar",
       "2027-03-12": "Eid al-Fitr Holiday · UAE public calendar",
