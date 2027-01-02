@@ -683,3 +683,8 @@ select option:disabled { color: var(--text-muted); }
 @media (max-width: 400px) {
   .mwd-metric-grid { grid-template-columns: 1fr; }
 }
+
+/* Positions: the book on the left, the drawer on the right, the book a little wider (2 Jan 2027);
+   one column on a narrow screen. */
+.book-split { grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); }
+@media (max-width: 900px) { .book-split { grid-template-columns: minmax(0, 1fr); } }

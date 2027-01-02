@@ -275,7 +275,7 @@ function JournalPanel({ lockKind = null, noKinds = [] }) {
               {entries.length > 0 && !groups.length && <div style={{ fontSize: 13, color: C.muted, padding: 8 }}>No trade matches “{q}”.</div>}
             </div>
           </Card>
-          <Card style={{ position: "sticky", top: 12, minWidth: 0 }}>
+          <Card style={{ position: "sticky", top: "calc(var(--nav-h, 0px) + 12px)", maxHeight: "calc(100vh - var(--nav-h, 0px) - 24px)", overflowY: "auto", minWidth: 0 }}>
             {!sel ? <div style={{ fontSize: 13, color: C.muted }}>Pick a trade to see its plan and write its lesson.</div> : (
               <>
                 <div style={{ fontSize: 16, fontWeight: 900 }}>{sel.contract || sel.structure || sel.symbol}</div>

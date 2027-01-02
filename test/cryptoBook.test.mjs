@@ -1,5 +1,5 @@
 // test/cryptoBook.test.mjs — crypto as its own account in Positions (lib/cryptoBook.js). Made-up coins and sizes.
-import { cryptoView, perpRow, spotRow, liqDistance, walletSummary, setCryptoBook, setCryptoCost } from '../lib/cryptoBook.js';
+import { cryptoView, perpRow, spotRow, liqDistance, walletSummary, setCryptoBook, setCryptoCost, setWalletShow, walletVerdict } from '../lib/cryptoBook.js';
 let pass = 0, fail = 0;
 const eq = (n, g, w) => { const ok = JSON.stringify(g) === JSON.stringify(w); console.log(`${ok ? '✅' : '❌'} ${n}` + (ok ? '' : `  got ${JSON.stringify(g)} want ${JSON.stringify(w)}`)); ok ? pass++ : fail++; };
 
@@ -32,10 +32,11 @@ eq('nothing answers: says why', cryptoView({ account: { ok: false, error: 'HYPER
     { coin: 'ZZH', chain: 'Base', total: 4, price: 2, verified: true },
     { coin: 'ZZL', chain: 'Hyperliquid', total: 5, price: 1, verified: true }] };
   const w = walletSummary(snap, { hide: new Set(['ZZH']) });
-  eq('wallet: the weekly card\'s gate, not "verified only"', [w.rows.map(r => r.coin), w.value, w.tokens, w.thin, w.unpriced, w.withheld], [['ZZA', 'ZZB', 'ZZC', 'ZZD'], 70, 4, 1, 1, 2]);
+  eq('wallet: every plain token with its verdict; hidden symbols and Hyperliquid out', w.rows.map(r => [r.coin, r.verdict]), [['ZZA', 'known'], ['ZZB', 'bought'], ['ZZC', 'bought'], ['ZZD', 'known'], ['SPAM', 'airdrop']]);
   const v2 = cryptoView({ account: { ok: true, account: { accountValue: 0 }, positions: [] }, spot: { ok: true, rows: [] }, wallet: w, notes: { 'wallet-RobinhoodChain-ZZB': { book: 'tactical' } } });
   const zb = v2.rows.find(r => r.symbol === 'ZZB');
-  eq('wallet rows in the crypto account: venue, value, book (default Core, a note wins)', [v2.rows.length, zb.venue, zb.value, zb.book, v2.rows.find(r => r.symbol === 'ZZA').book, v2.totals.walletValue], [4, 'Robinhood Chain wallet', 50, 'tactical', 'core', 70]);
+  eq('the Book lists only what Stu acted on; the airdrop is left out and named', [v2.rows.map(r => r.symbol), v2.wallet.leftOut.map(l => [l.symbol, l.verdict])], [['ZZA', 'ZZB', 'ZZC', 'ZZD'], [['SPAM', 'airdrop']]]);
+  eq('wallet rows: venue, value, book (default Core, a note wins); totals leave thin and unpriced out', [zb.venue, zb.value, zb.book, v2.rows.find(r => r.symbol === 'ZZA').book, v2.totals.walletValue, v2.wallet.unpriced], ['Robinhood Chain wallet', 50, 'tactical', 'core', 70, 1]);
   eq('a thin token is valued but kept out of exposure', [v2.rows.find(r => r.symbol === 'ZZC').value, v2.rows.find(r => r.symbol === 'ZZC').deltaUsd], [50, null]);
   eq('a wallet row can be filed under a book', setCryptoBook({}, { id: 'wallet-RobinhoodChain-ZZB', book: 'core' }).notes, { 'wallet-RobinhoodChain-ZZB': { book: 'core' } });
 }
@@ -55,6 +56,20 @@ eq('set a book; clear it; refuse a bad id or book', [setCryptoBook({}, { id: 'hl
   const v3 = cryptoView({ account: { ok: true, account: { accountValue: 0 }, positions: [] }, spot: { ok: true, rows: [] }, wallet: w, notes: a });
   const zb = v3.rows[0];
   eq('a costed token has P&L; the totals sum it', [zb.avg, zb.cost, zb.pnl, zb.pnlPct, v3.totals.walletPnl, v3.totals.walletCosted], [0.25, 25, 25, 100, 25, 1]);
+}
+
+{
+  // Bought or dropped on you (made-up tokens).
+  eq('verdicts', [walletVerdict({ native: true, acquired: false }), walletVerdict({ acquired: true }), walletVerdict({ acquired: false, verified: true }), walletVerdict({ verified: true }), walletVerdict({})], ['native', 'bought', 'airdrop', 'known', 'unchecked']);
+  const snap2 = { at: '2027-01-02T00:00:00Z', rows: [{ coin: 'ETH', chain: 'Robinhood Chain', total: 1, price: 3000, native: true }, { coin: 'ZZX', chain: 'Robinhood Chain', total: 1e6, price: 0.001, acquired: false },
+    { coin: 'ZZY', chain: 'Base', total: 5, price: null }, { coin: 'ZZX', chain: 'Robinhood Chain', total: 10, price: 0.001, acquired: true }] };
+  const w2 = walletSummary(snap2);
+  eq('two of a name: the bought one is kept', w2.rows.filter(r => r.coin === 'ZZX').map(r => [r.total, r.verdict]), [[10, 'bought']]);
+  const base2 = { account: { ok: true, account: { accountValue: 0 }, positions: [] }, spot: { ok: true, rows: [] }, wallet: w2 };
+  eq('unchecked is left out until the chain says', cryptoView(base2).wallet.leftOut.map(l => [l.symbol, l.verdict]), [['ZZY', 'unchecked']]);
+  const shown = setWalletShow({}, { id: 'wallet-Base-ZZY', show: true }).notes;
+  eq('Stu can list one anyway, or hide one', [cryptoView({ ...base2, notes: shown }).rows.map(r => r.symbol), cryptoView({ ...base2, notes: setWalletShow({}, { id: 'wallet-RobinhoodChain-ETH', show: false }).notes }).rows.map(r => r.symbol)], [['ETH', 'ZZX', 'ZZY'], ['ZZX']]);
+  eq('clearing the override keeps the book and cost', setWalletShow({ 'wallet-Base-ZZY': { show: true, book: 'core' } }, { id: 'wallet-Base-ZZY', show: null }).notes, { 'wallet-Base-ZZY': { book: 'core' } });
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

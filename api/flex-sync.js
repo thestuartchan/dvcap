@@ -129,7 +129,7 @@ import { optionPlans, positionsByContract, costsByContract, planLine, planFix, a
 import { buildBook, migrateRows, compareBooks, BOOK2_NOTES_KEY, BOOK2_SHADOW_KEY, BOOK2_PUBLISH_KEY, NOTES_VERSION } from '../lib/bookEngine.js';
 import { bookRiskPayload } from '../lib/bookRiskFeed.js';
 import { IDEAS_KEY, pipelineView } from '../lib/ideas.js';
-import { cryptoView, walletSummary, setCryptoBook, setCryptoCost, CRYPTO_VIEW_KEY, CRYPTO_NOTES_KEY, CRYPTO_TTL_S } from '../lib/cryptoBook.js';
+import { cryptoView, walletSummary, setCryptoBook, setCryptoCost, setWalletShow, CRYPTO_VIEW_KEY, CRYPTO_NOTES_KEY, CRYPTO_TTL_S } from '../lib/cryptoBook.js';
 import { hiddenSymbols } from '../lib/walletcard.js';
 import { fetchHlAccount, fetchHlSpot, fetchSpotContext, fetchHyperliquid } from '../lib/hyperliquid.js';
 import { BOOK2_RISK_PX_KEY, fxSymbolsOf, ratesFrom } from '../lib/bookRisk.js';
@@ -977,6 +977,19 @@ export default async function handler(req, res) {
       await kvSetJsonEx(CRYPTO_VIEW_KEY, { at, raw }, CRYPTO_TTL_S * 5).catch(() => {});
       return res.status(200).json(cryptoView({ ...raw, notes: notes || {}, at }));
     } catch { console.error('book2 crypto failed'); return res.status(200).json({ ok: false, why: 'crypto could not be read' }); }
+  }
+  // ?book2=crypto-show (POST {id, show: true | false | null}) — list a left-out wallet token anyway, or
+  // hide a listed one (lib/cryptoBook.js setWalletShow). Private, never cached.
+  if (String(req.query?.book2 ?? '') === 'crypto-show') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (req.method !== 'POST') return res.status(405).json({ ok: false, why: 'POST {id, show}' });
+    try {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+      const r = setWalletShow((await kvGetJson(CRYPTO_NOTES_KEY).catch(() => null)) || {}, { id: body.id, show: body.show ?? null });
+      if (r.error) return res.status(200).json({ ok: false, why: r.error });
+      if (!(await kvSetJson(CRYPTO_NOTES_KEY, r.notes))) return res.status(200).json({ ok: false, why: 'not saved' });
+      return res.status(200).json({ ok: true });
+    } catch { console.error('book2 crypto-show failed'); return res.status(200).json({ ok: false, why: 'not saved' }); }
   }
   // ?book2=crypto-cost (POST {id, avg} | {id, total, qty} | {id, avg: null}) — a wallet token's cost
   // basis (lib/cryptoBook.js setCryptoCost). Private, never cached.

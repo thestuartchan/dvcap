@@ -175,6 +175,7 @@ function PairBox({ row, rows, pairs, onEdit, busy }) {
 
 const LIQ_NEAR_PCT = 15;
 // A crypto row's drawer (lib/cryptoBook.js): the venue's own numbers, and the book Stu files it under.
+const VERDICT = { native: "the chain's own coin", bought: "bought: arrived in a transaction the wallet paid in", known: "a verified contract; how it arrived was not read", airdrop: "airdropped: arrived with nothing paid", unchecked: "not verified, and how it arrived was not read" };
 // A wallet token's cost basis: the average paid per token, or the total paid (divided by the holding).
 function CostEditor({ row, onCost, busy }) {
   const [avg, setAvg] = useState(row.avg != null ? String(row.avg) : "");
@@ -194,7 +195,7 @@ function CostEditor({ row, onCost, busy }) {
   );
 }
 
-function CryptoDrawer({ row, books, onBook, onCost, onRefresh, busy, at }) {
+function CryptoDrawer({ row, books, onBook, onCost, onShow, onRefresh, busy, at }) {
   const perp = row.kind === "perp";
   // An on-chain wallet token (lib/cryptoBook.js walletRow): the weekly snapshot's balance and price; no cost basis.
   const rows = row.kind === "wallet" ? [
@@ -202,7 +203,7 @@ function CryptoDrawer({ row, books, onBook, onCost, onRefresh, busy, at }) {
     ["Holding", num(row.qty, 6)],
     ["Price", row.mark != null ? `${cp(row.mark, "USD")}${row.thin ? " · thin market" : ""}` : "no price found"],
     ["Value", row.value != null ? `${cp(row.value, "USD", 0)}${row.thin ? " · thin market: kept out of the total" : ""}` : "—"],
-    ["Contract", row.verified ? "verified on chain" : row.acquired ? "bought by a swap (contract not verified)" : "kept by the weekly card's gate"],
+    ["How it arrived", `${VERDICT[row.verdict] || "—"}${row.shownByYou ? " · listed by you" : ""}`],
     ["Cost", row.avg != null ? `${cp(row.avg, "USD")} a token · ${cp(row.cost, "USD", 0)} in all${row.costAt ? ` · typed ${String(row.costAt).slice(0, 10)}` : ""}` : "not entered yet: type it below"],
     ["P&L", row.pnl != null ? `${cm(row.pnl)} (${pct(row.pnlPct)})${row.thin ? " · on a thin market's price" : ""}` : row.avg != null ? "no price to mark it" : "—"],
   ] : [
@@ -232,6 +233,12 @@ function CryptoDrawer({ row, books, onBook, onCost, onRefresh, busy, at }) {
         <button onClick={onRefresh} style={{ ...BTN, marginLeft: "auto" }}>Re-read</button>
       </div>
       {row.kind === "wallet" && <CostEditor key={row.id + (row.avg ?? "")} row={row} onCost={onCost} busy={busy} />}
+      {row.kind === "wallet" && (
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
+          <button id="wallet-hide" style={{ ...BTN, color: C.red }} disabled={busy} onClick={() => onShow(row.id, row.shownByYou ? null : false)}>{row.shownByYou ? "Back to automatic" : "Hide from the Book"}</button>
+          <span style={{ fontSize: 11.5, color: C.muted }}>{row.shownByYou ? "you listed it; automatic would leave it out" : "a token you never acted on can be hidden for good"}</span>
+        </div>
+      )}
       <div style={{ fontSize: 11.5, color: C.muted, marginTop: 8 }}>Its own account: never in IBKR&apos;s totals or its check. Read-only from the address in the environment.</div>
     </Card>
   );
@@ -368,6 +375,12 @@ export function BookBlotter() {
   const [err, setErr] = useState(null);
   const [by, setBy] = useState("group");
   const [view, setView] = useState("all");
+  // GROUPS FOLD (2 Jan 2027): a click on a group's header folds it; the crypto group starts folded in
+  // the All view so the IBKR book reads first. Remembered in this browser.
+  const [folded, setFolded] = useState(() => { try { const a = JSON.parse(localStorage.getItem("dvcap:positions:folded") || "null"); return new Set(Array.isArray(a) ? a : ["crypto"]); } catch { return new Set(["crypto"]); } });
+  const foldKey = (g) => (/^Crypto/.test(g) ? "crypto" : g);
+  const flipFold = (g) => setFolded(f => { const n = new Set(f); const k = foldKey(g); if (n.has(k)) n.delete(k); else n.add(k); try { localStorage.setItem("dvcap:positions:folded", JSON.stringify([...n])); } catch { /* private window */ } return n; });
+  const [showLeftOut, setShowLeftOut] = useState(false);
   const [pick, setPick] = useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
@@ -384,6 +397,15 @@ export function BookBlotter() {
       const r = await fetch("/api/flex-sync?book2=crypto-book", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, book }) }).then(x => x.json());
       if (!r?.ok) throw new Error(r?.why || "the book was not saved");
       setNote({ ok: true, text: "Book saved" }); await loadCrypto();
+    } catch (e) { setNote({ ok: false, text: String(e.message || e) }); }
+    setBusy(false);
+  };
+  const onWalletShow = async (id, show) => {
+    setBusy(true); setNote(null);
+    try {
+      const r = await fetch("/api/flex-sync?book2=crypto-show", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, show }) }).then(x => x.json());
+      if (!r?.ok) throw new Error(r?.why || "not saved");
+      setNote({ ok: true, text: show === true ? "Listed" : show === false ? "Hidden from the Book" : "Back to automatic" }); await loadCrypto(true);
     } catch (e) { setNote({ ok: false, text: String(e.message || e) }); }
     setBusy(false);
   };
@@ -430,6 +452,7 @@ export function BookBlotter() {
   const shown = view === "all" ? all : view === "crypto" ? [] : all.filter(r => (r.book || "none") === view);
   // Crypto is its own account: one group of its own at the bottom, never mixed into the IBKR groups.
   const grouped = [...groupRows(shown, by, d.groups), ...((view === "all" || view === "crypto") && crypto.length ? [["Crypto · Hyperliquid and wallet", crypto]] : [])];
+  const isFolded = (g) => !(view === "crypto" && /^Crypto/.test(g)) && folded.has(foldKey(g));
   // Nothing picked: the first row as the table shows it.
   const row = shown.find(r => r.id === pick) || all.find(r => r.id === pick) || crypto.find(r => r.id === pick) || grouped[0]?.[1]?.[0] || null;
   const th = { ...LBL, textAlign: "left", padding: "4px 8px", whiteSpace: "nowrap" };
@@ -483,7 +506,7 @@ export function BookBlotter() {
           {GROUP_BY.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", gap: 12, alignItems: "start", minWidth: 0 }}>
+      <div className="book-split" style={{ display: "grid", gap: 12, alignItems: "start", minWidth: 0 }}>
         <Card style={{ minWidth: 0 }}>
           <div style={{ overflowX: "auto" }}>
             <table style={{ borderCollapse: "collapse", width: "100%" }}>
@@ -492,8 +515,8 @@ export function BookBlotter() {
                 {grouped.map(([g, rs]) => {
                   const sub = usdSum(rs, "pnlUsd");
                   return [
-                    <tr key={"g" + g}><td colSpan={6} style={{ ...td, ...LBL, background: alpha(C.bdr, 0x40) }}>{g} · {rs.length}{sub.v != null ? <span style={{ float: "right", color: tone(sub.v) }}>{cm(sub.v)}{sub.missing ? ` · ${sub.missing} not converted` : ""}</span> : null}</td></tr>,
-                    ...rs.map(r => {
+                    <tr key={"g" + g} onClick={() => flipFold(g)} style={{ cursor: "pointer" }} aria-expanded={!isFolded(g)}><td colSpan={6} style={{ ...td, ...LBL, background: alpha(C.bdr, 0x40) }}><span style={{ display: "inline-block", width: 12, transform: isFolded(g) ? "none" : "rotate(90deg)", transition: "transform .2s" }}>›</span>{g} · {rs.length}{sub.v != null ? <span style={{ float: "right", color: tone(sub.v) }}>{cm(sub.v)}{sub.missing ? ` · ${sub.missing} not converted` : ""}</span> : null}</td></tr>,
+                    ...(isFolded(g) ? [] : rs).map(r => {
                       const nx = nextDate(r);
                       return (
                         <tr key={r.id} onClick={() => pickRow(r.id)} style={{ cursor: "pointer", background: row?.id === r.id ? alpha(C.blue, 0x12) : "transparent", boxShadow: row?.id === r.id ? `inset 3px 0 ${C.blue}` : "none" }}>
@@ -514,11 +537,31 @@ export function BookBlotter() {
               </tbody>
             </table>
           </div>
+          {cx?.wallet?.leftOut?.length > 0 && (view === "all" || view === "crypto") && (
+            <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid " + C.bdr, fontSize: 12.5 }}>
+              <button id="wallet-leftout" onClick={() => setShowLeftOut(x => !x)} style={{ border: 0, background: "transparent", padding: 0, cursor: "pointer", color: C.mid, fontSize: 12.5 }}>
+                <b>Wallet: {cx.wallet.leftOut.length} token{cx.wallet.leftOut.length === 1 ? "" : "s"} left out</b>
+                {" · "}{["airdrop", "unchecked"].map(v => { const n = cx.wallet.leftOut.filter(l => l.verdict === v && !l.hiddenByYou).length; return n ? `${n} ${v === "airdrop" ? "airdropped" : "unchecked"}` : null; }).filter(Boolean).concat(cx.wallet.leftOut.some(l => l.hiddenByYou) ? [`${cx.wallet.leftOut.filter(l => l.hiddenByYou).length} hidden by you`] : []).join(" · ")}
+                <span style={{ color: C.blue }}> {showLeftOut ? "hide list" : "show list"}</span>
+              </button>
+              {showLeftOut && (
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+                  {cx.wallet.leftOut.map(l => (
+                    <span key={l.id} style={{ display: "inline-flex", gap: 6, alignItems: "center", padding: "3px 4px 3px 9px", borderRadius: 8, border: "1px solid " + C.bdr, background: C.surf }}>
+                      <b>{l.symbol}</b><span style={{ color: C.muted, fontSize: 11.5 }}>{l.chain} · {l.hiddenByYou ? "hidden by you" : l.verdict === "airdrop" ? "airdropped" : "unchecked"}</span>
+                      <button disabled={busy} onClick={() => onWalletShow(l.id, l.hiddenByYou ? null : true)} style={{ ...BTN, padding: "1px 7px", fontSize: 11.5 }}>{l.hiddenByYou ? "Unhide" : "List it"}</button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div style={{ fontSize: 11.5, color: C.muted, marginTop: 6 }}>Only tokens you acted on are listed: bought in a transaction the wallet paid in, the chain&apos;s own coin, or a verified contract. Airdrops are left out; read from the chain by the weekly wallet run.</div>
+            </div>
+          )}
           <div style={{ fontSize: 11.5, color: C.muted, marginTop: 8 }}>From IBKR's statement of {d.asOf} · marks at IBKR's close · {d.bookLive ? "this is the book of record" : "the Console is the book of record until the switch-over"}{d.live?.cashEquivalents?.length ? ` · ${d.live.cashEquivalents.join(", ")} in cash` : ""}</div>
         </Card>
-        <div id="position-drawer" style={{ position: "sticky", top: 12, minWidth: 0 }}>
+        <div id="position-drawer" style={{ position: "sticky", top: "calc(var(--nav-h, 0px) + 12px)", maxHeight: "calc(100vh - var(--nav-h, 0px) - 24px)", overflowY: "auto", minWidth: 0 }}>
           {row?.venue
-            ? <CryptoDrawer key={row.id} row={row} books={d.books} onBook={onCryptoBook} onCost={onCryptoCost} onRefresh={() => loadCrypto(true)} busy={busy} at={cx?.at} />
+            ? <CryptoDrawer key={row.id} row={row} books={d.books} onBook={onCryptoBook} onCost={onCryptoCost} onShow={onWalletShow} onRefresh={() => loadCrypto(true)} busy={busy} at={cx?.at} />
             : <Drawer key={row?.id || "none"} row={row} allRows={all} pairs={d.pairs} books={d.books} onEdit={onEdit} onRule={onRule} busy={busy} />}
         </div>
       </div>
